@@ -575,7 +575,7 @@
                   };
                   if(get_option('site_map_switcher')) echo '<li id="sitemap"><a href="' . get_bloginfo('url') . '/sitemap.xml" target="_blank">站点地图</a></li>';
               ?>
-              <p style="margin:auto;opacity:.75;font-size:12px;font-style:italic"> WordPress Theme <a href="//github.com/2Broear/2BLOG" style="color:var(--theme-color);" target="_blank"><b title="v<?php echo get_theme_info(); ?>">2BLOG</b>™</a>  Made With ❤️ @2022 </p>
+              <p style="margin:auto;opacity:.75;font-size:12px;font-style:italic"> WordPress Theme <a href="//github.com/2Broear/2BLOG" style="color:inherit;" target="_blank"><b title="v<?php echo get_theme_info(); ?>">2BLOG</b>™</a>  Made With ❤️ @2022 </p>
           </ul>
         </span>
       </div>

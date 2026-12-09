@@ -188,7 +188,7 @@
             <?php get_header(); ?>
         </nav>
     </header>
-    <?php //get_inform(); ?>
+    <?php get_inform(); ?>
     <!--<video type="video/webm" src="https://cdn.cdmmscl.com/20250428164.webm" poster="" preload="auto" autoplay="" muted="" loop="" x5-playsinline="true" playsinline="true" webkit-playsinline="true" x5-video-player-type="h5" controlslist="nofullscreen nodownload"></video>-->
     <!--<video controls="" loop="" autoplay="autoplay" preload="true" crossorigin="anonymous" x5-playsinline="true" playsinline="true" webkit-playsinline="true" x5-video-player-type="h5"><source type="video/webm" src="https://cdn.cdmmscl.com/20250428164.webm"><p>your browser does not support videos, suggest to upgrade.</p></video>-->
     <div class="content-all-windows">

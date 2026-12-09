@@ -22,7 +22,7 @@
     <meta name="keywords" content="<?php echo get_site_keywords(); ?>">
     <meta name="description" content="<?php echo get_site_description($cat); ?>">
     <meta http-equiv="Content-Type" content="text/html; charset=<?php bloginfo('charset') ?>">
-    <meta name="viewport" content="width=device-width,initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <!-- 如果有安装 Google Chrome Frame 插件则强制为Chromium内核，否则强制本机支持的最高版本IE内核，作用于IE浏览器 -->
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <!-- 强制Chromium内核，作用于360浏览器、QQ浏览器等国产双核浏览器 -->
@@ -147,12 +147,12 @@
             0% {
                 transform: scale(.85);
                 opacity: 0;
-                filter: blur(25px);
+                filter: blur(15px);
             }
             100% {
                 transform: none;
                 opacity: 1;
-                filter: blur(0px);
+                filter: blur(0);
             }
         }
         @supports (animation-timeline:view()) {
@@ -294,7 +294,7 @@
                 if (e.matches) {
                     // 用户偏好深色模式优先 (dark)
                     document.body.className = 'dark';
-                    setCookie('theme_mode','dark', '/', 1);  // record for manual switch 1 day expires
+                    setCookie('theme_mode','dark');  // record for manual switch 1 day expires
                     setCookie('theme_mode_prefers', 'dark');  // record prefers for php cookie init
                     console.log('theme_mode[auto] prefers-color-scheme:', getCookie('theme_mode'), document.cookie);
                 } else {

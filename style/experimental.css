@@ -6,9 +6,6 @@
 **  @2026
 **
 **/
-details {
-    margin-top: 25px;
-}
 body.dark #vcomments canvas {
     background-color: var(--preset-3a) !important;
 }
@@ -93,12 +90,13 @@ body.dark .wp-block-table table,
 }
 .wp-block-table table th {
     font-size: var(--min-size-rem);
-    /*text-align: left;*/
-    /*padding-left: 20px;*/
+    text-align: left;
+    padding-left: 20px;
 }
 .wp-block-table table td {
     padding: 10px 20px!important;
-    /*text-align: left;*/
+    text-align: left;
+    /*font-family: cursive;*/
     box-sizing: border-box;
 }
 .wp-block-table table tr td a:hover {
@@ -231,6 +229,10 @@ body.dark .v .vlist .vcard .vhead .vsys.vlevel,
     font-weight: bold;
     /*padding: 0 .5em;*/
     display: inline-block;
+    opacity: .75;
+}
+.v .vlist .vcard .vhead .vsys.vfriend {
+    padding: 0 5px;
     opacity: .75;
 }
 .v .vlist .vcard .vhead .vsys {
@@ -624,16 +626,19 @@ body.dark .v .vlist .vcard .vcontent {
     content: '\ea9b';
     font-size: 17px;
 }
-.footer-contact .contactBox,
-.footer-contact .rcmdBrowser {
+.footer-contact .contactBox {
     margin-right: 3%;
 }
+.footer-contact .rcmdBrowser {
+    margin-right: 1%;
+}
 .PoweredBy2B ins {
-    margin-bottom: 5px;
+    margin-bottom: 3px;
 }
 .PoweredBy2B svg {
     transform: scale(0.6);
     opacity: .75;
+    filter: grayscale(1);
 }
 /**
 **
@@ -895,7 +900,7 @@ img,
 .inside_of_block nav.main-nav ul li:hover>.additional,
 .functions-tool .inside-functions.pull-up,
 .main-header-all.barSetDown {
-    filter: blur(0px);
+    filter: blur(0);
     /*will-change: filter;*/
 } 
 /*img,*/
@@ -904,7 +909,7 @@ img.loading,
 .sub-additional,
 .functions-tool .inside-functions,
 .main-header-all.barSetUp {
-    filter: blur(10px);
+    filter: blur(15px);
 }
 
 .v .vlist .vcard .vquote.overview:before, .v .vlist .children.overview:before {

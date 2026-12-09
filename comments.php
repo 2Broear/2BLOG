@@ -386,9 +386,12 @@
                 'parent'  => 0  // top comments only
             ));
             $comment_count = count($comments);
-            if (!$comment_allowed) echo '<p class="disabled_comment" style="font-family:serif">===== 由于某些原因已关闭页面评论 =====</p>';
-            // if ($comments_number > 0) 
-            echo '<div class="wp_comment_count"><strong id="count">'.$comments_number.'</strong> 条评论</div>';
+            if ($comment_allowed) {
+                // if ($comments_number > 0)
+                echo '<div class="wp_comment_count"><strong id="count">'.$comments_number.'</strong> 条评论</div>';
+            } else {
+                echo '<p class="disabled_comment" style="font-family:serif">===== 由于某些原因已关闭页面评论 =====</p>';
+            }
         ?>
         <div class="vlist" id="comments" <?php if (!$comment_allowed) echo 'style="opacity:.75;"'; ?>>
         <?php
@@ -446,9 +449,10 @@
                             $comment->comment_content = '<small style="opacity:.5;display:block;"> [ 等待评论审核，通过正常显示。] </small>' . $comment->comment_content;
                         }
                         $comment_user_info = the_comment_full_info($comment->comment_author_email, $comment->comment_author_url);
+                        $url_outdated = $comment_user_info['url_outdated'];
                     ?>
                         <div class="vcard magnetic glow<?php if ($is_ai_comment && !$is_ai_pending) echo ' ai';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_ai_spam) echo ' spam'; ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $comment_ID; ?>" data-ai-pending="<?php echo $is_ai_pending ?>">
-                            <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $comment_author_url = get_comment_author_url(); //normalize_comment_url(get_comment_author_url(), true); ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>" data-outdated="<?php echo $comment_user_info['url_outdated']; ?>">
+                            <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $comment_author_url = get_comment_author_url(); //normalize_comment_url(get_comment_author_url(), true); ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>" data-outdated="<?php echo $url_outdated; ?>">
                                 <?php 
                                     if (get_option('show_avatars')) {
                                         $email = get_comment_author_email();
@@ -459,7 +463,7 @@
                             </a>
                             <div class="vh" rootid="comment-<?php echo $comment_ID; ?>">
                                 <div class="vhead">
-                                    <a class="vnick" rel="nofollow crossorigin" href="<?php echo $comment_author_url; ?>" target="_blank" data-outdated="<?php echo $comment_user_info['url_outdated']; ?>">
+                                    <a class="vnick" rel="nofollow crossorigin" href="<?php echo $comment_author_url; ?>" target="_blank" data-outdated="<?php echo $url_outdated; ?>">
                                         <em><?php comment_author(); ?></em>
                                     </a>
                                     <?php
@@ -467,7 +471,12 @@
                                             echo '<span class="vsys vai">AI Comment #' . $comment_ID . '</span>';
                                         } else {
                                             $is_admin = $email == $admin_email;
-                                            echo $is_admin ? '<span class="vsys vadmin">admin</span>' : '<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="'.$comment_user_info['lv_score'].'">' . $comment_user_info['lv_output'] . '</span>';
+                                            if ($is_admin) {
+                                                echo '<span class="vsys vadmin">Admin</span>';
+                                            } else {
+                                                // if ($comment_user_info['is_friend_link']) echo '<span class="vsys vfriend">🤝</span>';
+                                                echo '<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="'.$comment_user_info['lv_score'].'">' . $comment_user_info['lv_output'] . '</span>';
+                                            }
                                             $userAgent = get_userAgent_info($comment->comment_agent);
                                             echo $approved ? '<span class="vsys vagent">'.$userAgent['browser'].' / '.$userAgent['system'].' '. $userAgent['system_version'] .'</span>' : '<span class="vsys auditing">待审核</span>';
                                             if ($is_thoughtful_comment) echo '<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #' . $comment_ID . '</span>';

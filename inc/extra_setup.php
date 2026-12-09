@@ -3800,19 +3800,18 @@
             }
     
             $link_user_outdated = get_option('site_urls_auditing') ? 1 : '';
-            $check_url_outdated = $rsscat && $link_accessable;
-            if ($check_url_outdated) {
+            if ($rsscat && $link_accessable) {
                 // 活跃标记
                 $link_user_info = get_comment_full_info('', $link_url);
                 $link_user_outdated = $link_user_info['url_outdated'];
-                $link_user_comments = $link_user_info['comment_count'];
-                $link_user_inactive = $link_user_comments <= 1;
-                if ($link_user_outdated) { // || $link_user_inactive
+                if ($link_user_outdated) {
                     // 长期无互动
                     $impression = '<span class="ssl http"> Observe </span>'; // || in_array($link_rss, $over2yearsNoUpdateRssList)
                 } else {
                     // 无活跃互动
-                    if ($link_user_inactive) $link_user_outdated = 11;
+                    // $link_user_comments = $link_user_info['comment_count'];
+                    // $link_user_inactive = $link_user_comments <= 1;
+                    // if ($link_user_inactive) $link_user_outdated = 11;
                 }
             }
             // ---------- RSS 卡片 ----------
@@ -3820,7 +3819,7 @@
             if ($link_rss && $rss_card) {
                 $rss_key = 'author';
                 $rss_val = $link_name;
-    
+                
                 // 手动模式：输出前端加载占位符
                 $rss_manual = '<div class="inbox-inside aside"><a id="loadRSSFeeds" data-nick="' . $link_name . '" data-limit="' . $rss_limit . '" data-api="' . esc_url($rss_api . '&key=' . urlencode($rss_key) . '&value=' . urlencode($rss_val)) . '" data-outdated="'.$link_user_outdated.'"></a></div>';
     
@@ -3916,7 +3915,7 @@
                 	    .news-inside-content .news-core_area p{padding-left:0}
                     	.win-content{width:100%;padding:0;display:initial}
                         .win-top h5:before{content:none}
-                        .win-top h5{font-size:3rem;color:var(--preset-e)}
+                        .win-top h5{font-size:3rem;color:var(--preset-e);z-index:1;}
                         .win-top h5 span:before{content:'';display:inherit;width:88%;height:36%;background-color:var(--theme-color);position:absolute;left:15px;bottom:1px;z-index:-1}
                         .win-top h5 span{position:relative;background:inherit;color:white;font-weight:bolder;max-width: 10em;overflow: hidden;text-overflow: ellipsis;display: inline-block;vertical-align:middle}
                         .win-top h5 b{font-family:var(--font-ms);font-weight:bolder;color:var(--preset-f);/*padding:0 10px;vertical-align:text-top;*/}
@@ -4490,7 +4489,7 @@
     
     // 初始化 wordpress 执行函数
     function custom_theme_setup() {
-        $expire = time() + 1209600;  // 自定义 cookie 函数 darkmode cookie set
+        $expire = time() + 7 * 24 * 60 * 60;  // 自定义 cookie 函数 darkmode cookie set
         $theme_manual = array_key_exists('theme_manual',$_COOKIE) ? $_COOKIE['theme_manual'] : false;
         if(!isset($theme_manual)) {  //auto set manual 0 (reactive with javascript manually)
             setcookie('theme_manual', 0, $expire, COOKIEPATH, COOKIE_DOMAIN, false);
@@ -5194,7 +5193,7 @@
             ];
             
             // ---------- 生成缓存 Key ----------
-            $cache_key_parts = [ 'comment_user_info', 'v2' ];
+            $cache_key_parts = [ 'comment_user_info', 'v2' ]; //v3
             if ( is_email( $email ) ) {
                 $cache_key_parts[] = 'email';
                 $cache_key_parts[] = strtolower( $email );
@@ -5343,20 +5342,92 @@
             if ( $url === '' || normalize_comment_url( $url ) == normalize_comment_url( get_bloginfo( 'url' ) ) ) {
                 $url_outdated = '';
             }
-        
+            
+            // // ---------- 判断最终展示的 URL 是否为友链（排除 others 分类） ----------
+            // $is_friend_link = false;
+            // $final_url      = $url_row ? $url_row->comment_author_url : '';
+            
+            // if ( ! empty( $final_url ) && function_exists( 'get_bookmarks' ) ) {
+            //     $norm_final_url = normalize_comment_url( $final_url );
+            
+            //     if ( $norm_final_url !== '' ) {
+            //         /**
+            //          * 需要排除的友链分类 slug，默认 others
+            //          *
+            //          * @param array $exclude_slugs 分类 slug 列表
+            //          */
+            //         $exclude_slugs = (array) apply_filters(
+            //             'comment_user_friend_link_exclude_slugs',
+            //             [ 'others' ]
+            //         );
+            
+            //         $bookmarks = get_bookmarks( [
+            //             'hide_invisible' => 0,
+            //             'orderby'        => 'link_id',
+            //             'order'          => 'DESC',
+            //         ] );
+            
+            //         foreach ( $bookmarks as $bookmark ) {
+            //             if ( empty( $bookmark->link_url ) ) {
+            //                 continue;
+            //             }
+            
+            //             // 排除 others 分类（含交叉分类的情况）
+            //             if ( ! empty( $exclude_slugs ) ) {
+            //                 $term_slugs = wp_get_object_terms(
+            //                     $bookmark->link_id,
+            //                     'link_category',
+            //                     [ 'fields' => 'slugs' ]
+            //                 );
+            
+            //                 if ( ! is_wp_error( $term_slugs )
+            //                     && array_intersect( $term_slugs, $exclude_slugs ) ) {
+            //                     continue;
+            //                 }
+            //             }
+            
+            //             if ( normalize_comment_url( $bookmark->link_url ) === $norm_final_url ) {
+            //                 $is_friend_link = true;
+            //                 break;
+            //             }
+            //         }
+            //     }
+            // }
+            
+            // /**
+            //  * V3 FEAT: 允许主题/插件覆盖友链判断结果
+            //  *
+            //  * @param bool   $is_friend_link 是否为友链
+            //  * @param string $final_url      最终展示的评论者 URL
+            //  * @param string $email          查询邮箱
+            //  * @param string $url            传入的 URL
+            //  */
+            // $is_friend_link = (bool) apply_filters(
+            //     'comment_user_is_friend_link',
+            //     $is_friend_link,
+            //     $final_url,
+            //     $email,
+            //     $url
+            // );
+            
             // 头像仍优先基于邮箱；若邮箱为空则基于 url 生成一个稳定 hash
             $avatar_seed = is_email( $email ) ? $email : $url;
         
+            // 无活跃互动
+            $url_comments = (int) $stats->comment_count;
+            if ($url_comments <= 1) $url_outdated = 110;
+            
             // 组装最终结果
             $result = [
                 'name'               => $name_row ? $name_row->comment_author : '',
                 'url'                => $url_row ? $url_row->comment_author_url : '',
                 'avatar_url'         => $mirror . 'avatar/' . md5( $avatar_seed ) . '?d=retro&s=100',
-                'comment_count'      => (int) $stats->comment_count,
+                'comment_count'      => $url_comments,
                 'first_comment_date' => $stats->first_comment_date ?: '',
                 'last_comment_date'  => $stats->last_comment_date ?: '',
                 'url_outdated'       => $url_outdated,
                 'url_match'          => $url_match,
+                // 'is_friend_link'     => $is_friend_link, // 新增：是否为友链
             ];
         
             if ( $cache ) {
@@ -5522,6 +5593,7 @@
                 'url_outdated'       => $outdated,
                 'lv_output'          => $level,
                 'lv_score'           => $score,
+                // 'is_friend_link'     => $info['is_friend_link'],
             ];
         }
         
@@ -5611,9 +5683,10 @@
                 $comment->comment_content = '<small style="opacity:.5;display:block;"> [ 等待评论审核，通过正常显示。] </small>' . $comment->comment_content;
             }
             $comment_user_info = the_comment_full_info($email, $link);
+            $url_outdated = $comment_user_info['url_outdated'];
     ?>
             <div class="vcard magnetic glow<?php if (!$approved) echo ' auditing';if ($is_ai_comment) echo ' ai';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_ai_spam) echo ' spam'; ?>" data-ai-pending="<?php echo $comment->two_ber_ai_pending ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $id; ?>">
-                <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $link; ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>"  data-outdated="<?php echo $comment_user_info['url_outdated']; ?>">
+                <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $link; ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>"  data-outdated="<?php echo $url_outdated; ?>">
                     <?php 
                         if (get_option('show_avatars')) {
                             echo '<img class="vimg" '.$lazysrc.'="'.match_mail_avatar($email).'" width=50 height=50 alt="user_avatar" />';
@@ -5623,7 +5696,7 @@
                 </a>
                 <div class="vh" rootid="comment-<?php echo $id; ?>">
                     <div class="vhead">
-                        <a class="vnick" rel="nofollow crossorigin" href="<?php echo $link; ?>" target="_blank" title="<?php //echo $comment_user_title; ?>"  data-outdated="<?php echo $comment_user_info['url_outdated']; ?>">
+                        <a class="vnick" rel="nofollow crossorigin" href="<?php echo $link; ?>" target="_blank" title="<?php //echo $comment_user_title; ?>"  data-outdated="<?php echo $url_outdated; ?>">
                             <em><?php echo $nick; ?></em>
                         </a>
                         <?php
@@ -5631,7 +5704,12 @@
                                 echo '<span class="vsys vai">AI Comment #' . $id . '</span>';
                             } else {
                                 $is_admin = $email == get_bloginfo('admin_email');
-                                echo $is_admin ? '<span class="vsys vadmin">admin</span>' : '<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="'.$comment_user_info['lv_score'].'">' . $comment_user_info['lv_output'] . '</span>';
+                                if ($is_admin) {
+                                    echo '<span class="vsys vadmin">Admin</span>';
+                                } else {
+                                    // if ($comment_user_info['is_friend_link']) echo '<span class="vsys vfriend">🤝</span>';
+                                    echo '<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="'.$comment_user_info['lv_score'].'">' . $comment_user_info['lv_output'] . '</span>';
+                                }
                                 echo $approved ? '<span class="vsys useragent">'.$userAgent['browser'].' / '.$userAgent['system'].' '. $userAgent['system_version'] .'</span>' : '<span class="vsys auditing"> 待审核 </span>'; //$userAgent['browser_version']
                                 if ($is_thoughtful_comment) echo '<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #' . $id . '</span>';
                             }

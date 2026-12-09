@@ -144,11 +144,11 @@ body.dark .barrage-item {
 @keyframes barrageMove {
     0% { 
         transform: translateX(100vw); 
-        filter: blur(5px);
-        /*opacity: 1;*/
+        /*filter: blur(5px);
+        opacity: 1;*/
     } 
     5% { 
-        filter: blur(0);
+        /*filter: blur(0);*/
     } 
     100% { 
         transform: translateX(-100%);
@@ -170,10 +170,11 @@ window.onload = function() {
     let isFetching = false;
     let allDone = false;
     let hasPreloaded = false;
-    let isVisible = true;   // 新增：容器/页面是否可见
-    
+    let isVisible = true;   // 容器/页面是否可见
+    let pausedAt = 0;       // 进入不可见的时刻，用于恢复时平移轨道时间戳
+
     '.($tag_barrage ? "container.classList.add('tag');" : '').'
-    
+
     function getEarliestTrack() {
         let minTime = Infinity;
         let minIndex = 0;
@@ -187,12 +188,12 @@ window.onload = function() {
         const wait = Math.max(0, minTime - now);
         return { index: minIndex, wait: wait };
     }
-    
+
     function scheduleNext() {
         if (!isVisible) return;                 // 不可见不调度
         if (pendingItems.length === 0) return;
         if (activeCount >= MAX_VISIBLE) return;
-    
+
         const { index, wait } = getEarliestTrack();
         if (scheduleTimer) clearTimeout(scheduleTimer);
         scheduleTimer = setTimeout(() => {
@@ -210,28 +211,28 @@ window.onload = function() {
             } else {
                 scheduleNext();
             }
-        }, wait);
+        }, Math.max(wait, 50));                 // 最小 50ms，防止 0 延迟连发
     }
-    
+
     function spawnBarrage(item, trackIndex) {
         if (!isVisible) {                       // 兜底：暂停瞬间不 spawn
             pendingItems.unshift(item);
             return;
         }
-    
+
         trackNextAvailable[trackIndex] = Infinity;
         activeCount++;
-    
+
         const el = document.createElement("div");
         el.className = "barrage-item";
-    
+
         const base = (100 / TRACK_COUNT) * trackIndex;
         const offset = Math.random() * 4;
         el.style.top = (base + offset) + "%";
-    
+
         const FAST_PROBABILITY = 0.03;
         const isFast = Math.random() < FAST_PROBABILITY;
-    
+
         let duration;
         if (isFast) {
             duration = 2 + Math.random() * 3;
@@ -239,35 +240,35 @@ window.onload = function() {
         } else {
             duration = '.$speed.' + Math.random() * 10;
         }
-    
+
         el.style.setProperty("--duration", duration + "s");
-    
+
         '.($tag_barrage ? 'let html = `<a href="${item.link}" target="_blank"><i>tag</i> <strong>#${item.name}</strong></a>`' : '
         el.title = `${item.content}\n\n——该评论取自《${item.post_title}》发布于 ${item.date}`;
         let html = `<a href="${item.author_url}" target="_blank"><img src="${item.avatar}" alt=""> <strong>${item.author}</strong>：</a><a id="content" href="${item.post_url}#comment-${item.id || 0}" target="_self">`;
         if (item.parent_author) html += `@${item.parent_author}，`;
         html += `${item.content}</a>`;').'
-    
+
         el.innerHTML = html;
         container.appendChild(el);
-    
+
         const width = el.offsetWidth;
         const viewWidth = window.innerWidth;
         const visibleProgress = width / (viewWidth + width);
         const visibleDelay = duration * visibleProgress * 1000;
-    
+
         const now = Date.now();
         const randomGap = 1000 + Math.random() * 2000;
-    
+
         if (isFast) {
             trackNextAvailable[trackIndex] = now + visibleDelay + 500;
         } else {
             trackNextAvailable[trackIndex] = now + visibleDelay + randomGap;
         }
-    
+
         el.addEventListener("pointerenter", () => { el.style.zIndex = "9999"; });
         el.addEventListener("pointerleave", () => { el.style.zIndex = ""; });
-    
+
         el.addEventListener("animationend", () => {
             el.remove();
             activeCount--;
@@ -278,15 +279,15 @@ window.onload = function() {
                 setTimeout(fetchData, 1000);
             }
         });
-    
+
         if (pendingItems.length === 0 && allDone && !isFetching && !hasPreloaded) {
             hasPreloaded = true;
             setTimeout(fetchData, 2000);
         }
-    
+
         scheduleNext();
     }
-    
+
     function createItems(data) {
         const items = data.slice(0, 50);
         if (!items.length || items.length <= MIN_BARRAGE) return;
@@ -295,7 +296,7 @@ window.onload = function() {
         hasPreloaded = false;
         scheduleNext();
     }
-    
+
     function fetchData() {
         if (isFetching) return;
         isFetching = true;
@@ -305,50 +306,54 @@ window.onload = function() {
             .catch(() => {})
             .finally(() => { isFetching = false; });
     }
-    
-    // ========== 可见性监听（核心） ==========
-    const visibilityObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            const visible = entry.isIntersecting;
-            if (visible === isVisible) return;
-            isVisible = visible;
-    
-            if (isVisible) {
-                // 恢复：继续动画 + 重新调度
-                container.querySelectorAll(".barrage-item").forEach(el => {
-                    el.style.animationPlayState = "running";
-                });
-                scheduleNext();
-            } else {
-                // 隐藏：清掉待调度定时器 + 暂停现有动画
-                if (scheduleTimer) {
-                    clearTimeout(scheduleTimer);
-                    scheduleTimer = null;
-                }
-                container.querySelectorAll(".barrage-item").forEach(el => {
-                    el.style.animationPlayState = "paused";
-                });
+
+    // ========== 可见性统一处理 ==========
+    function applyVisibility(visible) {
+        if (visible === isVisible) return;      // 幂等，避免双触发重复平移
+
+        if (!visible) {
+            // ===== 进入不可见 =====
+            isVisible = false;
+            pausedAt = Date.now();              // 记录暂停时刻
+            if (scheduleTimer) {
+                clearTimeout(scheduleTimer);
+                scheduleTimer = null;
             }
-        });
-    }, { threshold: 0 });
-    
-    visibilityObserver.observe(container);
-    
-    // 标签页切换兜底（后台标签页 IntersectionObserver 不触发，但动画仍在耗能）
-    document.addEventListener("visibilitychange", () => {
-        const visible = document.visibilityState === "visible" && isVisible;
-        if (document.visibilityState === "hidden") {
             container.querySelectorAll(".barrage-item").forEach(el => {
                 el.style.animationPlayState = "paused";
             });
         } else {
+            // ===== 恢复可见 =====
+            isVisible = true;
+            // 关键：把暂停期间"流逝"的时间补回轨道时间戳，避免 wait=0 爆发
+            if (pausedAt) {
+                const delta = Date.now() - pausedAt;
+                for (let i = 0; i < TRACK_COUNT; i++) {
+                    if (trackNextAvailable[i] !== Infinity) {
+                        trackNextAvailable[i] += delta;
+                    }
+                }
+                pausedAt = 0;
+            }
             container.querySelectorAll(".barrage-item").forEach(el => {
                 el.style.animationPlayState = "running";
             });
-            scheduleNext();
+            // 不主动 scheduleNext()，交给 animationend 自然驱动；
+            // 仅当没有 active 弹幕（调度链断了）才补接一次
+            if (activeCount === 0) scheduleNext();
         }
+    }
+
+    const visibilityObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => applyVisibility(entry.isIntersecting));
+    }, { threshold: 0 });
+
+    visibilityObserver.observe(container);
+
+    document.addEventListener("visibilitychange", () => {
+        applyVisibility(document.visibilityState === "visible");
     });
-    
+
     fetchData();
 }
 </script>';
@@ -525,7 +530,7 @@ window.onload = function() {
         $key = isset($atts['key']) ? $atts['key'] : get_option('site_imrss_key');
         $scope = isset($atts['scope']) ? $atts['scope'] : 'topics'; //topics-rss
         $theme = isset($atts['theme']) ? $atts['theme'] : (theme_mode(true) === 'dark' ? 'night' : 'day');
-        return '<span id="normal" class=""></span><details class="wp-block-details is-layout-flow wp-block-details-is-layout-flow" ><summary><small><b>公共话题：</b>看看近期 <strong>IMRSS</strong> <u>在讨论什么？</u></small></summary><br/><iframe src="https://imrss.com/widget.php?key='.$key.'&amp;mode=timeline&amp;scope='.$scope.'&theme='.$theme.'" loading="lazy" style="width:100%;border:0;min-height:600px;display:block;margin:0 auto!important" scrolling="no" title="imrss 订阅"></iframe><script src="https://imrss.com/frame.js?v=20260903b" async></script></details>'; //topic.php<h3>博友圈 · 公共话题</h3>
+        return '<details class="wp-block-details is-layout-flow wp-block-details-is-layout-flow" ><summary><small><b>公共话题：</b>看看近期 <strong>IMRSS</strong> <u>在讨论什么？</u></small></summary><br/><iframe src="https://imrss.com/widget.php?key='.$key.'&amp;mode=timeline&amp;scope='.$scope.'&theme='.$theme.'" loading="lazy" style="width:100%;border:0;min-height:600px;display:block;margin:0 auto!important" scrolling="no" title="imrss 订阅"></iframe><script src="https://imrss.com/frame.js?v=20260903b" async></script></details>'; //topic.php<h3>博友圈 · 公共话题</h3><span id="normal" class=""></span>
     }
     
     // 注册短代码

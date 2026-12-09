@@ -76,11 +76,15 @@
         }
         .Fresh-ImgBoxs {
             margin: 15px auto 10px;
+            max-width: 88%;
         }
         .resource-windows div,
         .Fresh-ImgBoxs span {
             margin: 5px auto auto auto;
             border-top-right-radius: calc(var(--radius) * 2) !important;
+        }
+        .Fresh-ImgBoxs span {
+            margin: 5px 35px auto auto;
         }
         .Fresh-ImgBoxs span a {
             font-family: cursive,monospace,serif,fangsong;

@@ -369,11 +369,11 @@
         });
     }
     
-    function setCookie(name,value,path='/',days=0){
-        let exp = new Date();
-        let exp_time = typeof days=='number'&&days>=1 ? days*(24*60*60*1000) : 24*60*60*500;
-        exp.setTime(exp.getTime() + exp_time);
-        document.cookie = name+"="+escape(value)+";expires="+exp.toGMTString()+";path=/";
+    function setCookie(name, value, path = '/', days = 7) {
+        const exp = new Date();
+        const ms = Number(days) >= 1 ? Number(days) * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+        exp.setTime(exp.getTime() + ms);
+        document.cookie = `${name}=${encodeURIComponent(value)};expires=${exp.toGMTString()};path=${path}`;
     }
     
     function getCookie(cname){
@@ -412,8 +412,8 @@
         const themes = (manual == '0' && prefer === 'dark') || cookie === 'dark' ? 'light' : 'dark';
     
         document.body.className = themes;
-        setCookie('theme_mode', themes, '/', 1);
-        setCookie('theme_manual', 1, '/', 365); // 开启手动模式
+        setCookie('theme_mode', themes);
+        setCookie('theme_manual', 1); // 开启手动模式
         console.log(`theme_mode[manual] switch-color-scheme: ${themes}`);
     }
     

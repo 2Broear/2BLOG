@@ -223,6 +223,7 @@ function the_comment_ranks($t1 = '常客', $c1 = '近期访问较频繁的童鞋
         .ranks .ranking p {
             color: inherit;
         }
+        .ranks .ranking p,
         .ranking #ranked li {
             opacity: .75;
         }
