@@ -6,8 +6,39 @@
 **  @2026
 **
 **/
+.v .vwrap .vedit.private:before,
+.v .vprivate-btn #is_private_comment:checked:after {
+    opacity: .35;
+}
+.v .vprivate-btn #is_private_comment:after {
+    content: "";
+    max-height: 50%;
+    position: absolute;
+    top: 0;
+    left: 5%;
+    right: 5%;
+    bottom: 0;
+    background: url(https://imgs.2broear.com/images/bilibili_wink.webp) center center / contain no-repeat;
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: rotateY(180deg);
+    transition: .35s ease;
+    /*mask: linear-gradient(top, var(--preset-f) 0%, transparent 100%);*/
+    /*mask: -webkit-linear-gradient(top, var(--preset-f) 0%, transparent 100%);*/
+}
+.v .vprivate-btn label {
+    cursor: help;
+}
+.v .vprivate-btn label input {
+    margin: -3px 3px auto 7px;
+}
+
 body.dark #vcomments canvas {
     background-color: var(--preset-3a) !important;
+}
+.v .vwrap .vedit .vctrl {
+    margin-right: auto!important;
 }
 .v .vwrap .vedit .vctrl span:active {
     transform: none!important;
@@ -220,6 +251,10 @@ body.dark .archive-tree ul li a.article {
     text-transform: capitalize;
     opacity: .85 !important;
 }
+body.dark .v .vlist .vcard .vhead .vsys.vprivate,
+.v .vlist .vcard .vh .vsys.vprivate {
+    color: var(--theme-color)!important;
+}
 body.dark .v .vlist .vcard .vhead .vsys.vlevel,
 .v .vlist .vcard .vhead .vsys.vlevel {
     color: var(--preset-link)!important;
@@ -266,6 +301,7 @@ body.dark .v .vlist .vcard .vhead .vsys.vlevel,
 .v .vlist .vcard .vh .vspam {
     cursor: help;
 }
+.v .vlist .vcard.private:after,
 .v .vlist .vcard.thoughtful:after,
 .v .vlist .vcard.auditing:after,
 .v .vlist .vcard.spam:after,
@@ -275,14 +311,17 @@ body.dark .v .vlist .vcard .vhead .vsys.vlevel,
     display: block;
     position: absolute;
     /* top: 50%; */
-    right: 2%;
     top: 0;
+    left: auto !important;
+    right: 2%!important;
     /* transform: translate(0, -50%); */
     font-size: 5rem;
     opacity: .15;
     mask: -webkit-linear-gradient(-90deg, currentColor -20%, transparent 80%);
     background: none!important;
-    left: auto !important;
+}
+.v .vlist .vcard.private:after {
+    content: "🔒"!important;
 }
 .v .vlist .vcard.thoughtful:after {
     content: "✨"!important;

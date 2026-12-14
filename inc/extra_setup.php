@@ -833,31 +833,47 @@
         return wp_strip_all_tags($content); //
     }
     
-    //后台添加列走心评论
-    add_filter( 'manage_edit-comments_columns', function ( $columns ) {
-        $columns['thoughtful'] = '精选亮评';
-        return $columns;
-    }, 1);
+    // //后台添加列走心评论
+    // add_filter( 'manage_edit-comments_columns', function ( $columns ) {
+    //     $columns['thoughtful'] = '精选亮评';
+    //     return $columns;
+    // }, 1);
     
-    // 显示状态与按钮
-    add_action( 'manage_comments_custom_column', function ( $column, $comment_id ) {
-        if ( 'thoughtful' !== $column ) return;
+    // // 显示状态与按钮
+    // add_action( 'manage_comments_custom_column', function ( $column, $comment_id ) {
+    //     if ( 'thoughtful' !== $column ) return;
     
-        // 只有已批准的评论才显示走心操作（垃圾评论不显示，AI评论误判显示）
-        $comment = get_comment( $comment_id );
-        if ( ! $comment ) { // || $comment->comment_approved !== '1'
-            echo '—';
-            return;
+    //     // 只有已批准的评论才显示走心操作（垃圾评论不显示，AI评论误判显示）
+    //     $comment = get_comment( $comment_id );
+    //     if ( ! $comment ) { // || $comment->comment_approved !== '1'
+    //         echo '—';
+    //         return;
+    //     }
+    
+    //     $is_thoughtful = get_comment_meta( $comment_id, '_thoughtful_comment', true ) == 1;
+    //     $nonce = wp_create_nonce( 'wp_rest' );
+    //     $toggle_url = rest_url( 'two-ber/v1/toggle-thoughtful?comment_id=' . $comment_id . '&_wpnonce=' . $nonce );
+    
+    //     // echo '<span class="thoughtful-status"> ' . ( $is_thoughtful ? '❤️' : '🖤' ) . ' </span> ';
+    //     echo '<button type="button" class="button button-small toggle-thoughtful-btn" data-url="' . esc_url( $toggle_url ) . '">' .
+    //          ( $is_thoughtful ? '💘 <b>取消亮评</b>' : '✨ 标记亮评' ) . '</button>';
+    //     echo '<span class="toggle-thoughtful-msg" style="margin-left:6px;"></span>';
+    // }, 10, 2 );
+    // 后台评论行操作：亮评切换（AJAX）
+    add_filter( 'comment_row_actions', function ( $actions, $comment ) {
+        if ( ! current_user_can( 'moderate_comments' ) ) {
+            return $actions;
         }
     
-        $is_thoughtful = get_comment_meta( $comment_id, '_thoughtful_comment', true ) == 1;
-        $nonce = wp_create_nonce( 'wp_rest' );
-        $toggle_url = rest_url( 'two-ber/v1/toggle-thoughtful?comment_id=' . $comment_id . '&_wpnonce=' . $nonce );
+        $is_thoughtful = get_comment_meta( $comment->comment_ID, '_thoughtful_comment', true ) == 1;
+        $nonce         = wp_create_nonce( 'wp_rest' );
+        $toggle_url    = rest_url( 'two-ber/v1/toggle-thoughtful?comment_id=' . $comment->comment_ID . '&_wpnonce=' . $nonce );
     
-        // echo '<span class="thoughtful-status"> ' . ( $is_thoughtful ? '❤️' : '🖤' ) . ' </span> ';
-        echo '<button type="button" class="button button-small toggle-thoughtful-btn" data-url="' . esc_url( $toggle_url ) . '">' .
-             ( $is_thoughtful ? '💘 <b>取消选评</b>' : '✨ 标记亮评' ) . '</button>';
-        echo '<span class="toggle-thoughtful-msg" style="margin-left:6px;"></span><style>img{max-width:100px;vertical-align: middle;}.comment p img,img.wp-smiley,img[alt="emoji"]{width: 50px !important;height: auto !important;max-height: none !important;vertical-align: middle !important;}</style>';
+        $label = $is_thoughtful ? '💘 取消亮评' : '✨ 标记亮评';
+    
+        $actions['thoughtful'] = '<a href="javascript:;" class="toggle-thoughtful-btn" data-url="' . esc_url( $toggle_url ) . '">' . esc_html( $label ) . '</a>';
+    
+        return $actions;
     }, 10, 2 );
     // 注册走心评论 rest api
     add_action( 'rest_api_init', function () {
@@ -907,28 +923,55 @@
                     if(!confirm('确认设定吗？')) return;
                     var $btn = $(this);
                     var url = $btn.data('url');
-                    var $msg = $btn.next('.toggle-thoughtful-msg');
-                    var $status = $btn.prev('.thoughtful-status');
+                    // var $msg = $btn.next('.toggle-thoughtful-msg');
+                    // var $status = $btn.prev('.thoughtful-status');
             
                     $btn.prop('disabled', true);
-                    $msg.text('');
+                    // $msg.text('');
             
                     $.get(url, function(data) {
                         if (data.success) {
                             if (data.thoughtful) {
                                 // $status.html('❤️');
-                                $btn.text('💘️ 取消选评');
+                                $btn.text('💘️ 取消亮评');
                             } else {
                                 // $status.html('🖤');
                                 $btn.text('✨ 标记亮评');
                             }
-                            $msg.css('color', 'green').text('已更新');
+                            // $msg.css('color', 'green').text('已更新');
                         } else {
-                            $msg.css('color', 'red').text('操作失败');
+                            $btn.text('❌ 操作失败');
+                            // $msg.css('color', 'red').text('操作失败');
                         }
                         $btn.prop('disabled', false);
                     }).fail(function() {
-                        $msg.css('color', 'red').text('网络错误');
+                        $btn.text('📶 网络错误');
+                        // $msg.css('color', 'red').text('网络错误');
+                        $btn.prop('disabled', false);
+                    });
+                });
+                
+                // 处理私密评论按钮
+                $(document).on('click', '.toggle-private-btn', function() {
+                    if(!confirm('确认设定吗？')) return;
+                    var $btn = $(this);
+                    var url = $btn.data('url');
+            
+                    $btn.prop('disabled', true);
+            
+                    $.get(url, function(data) {
+                        if (data.success) {
+                            if (data.is_private) {
+                                $btn.text('🔓 取消私密');
+                            } else {
+                                $btn.text('🔐 标记私密');
+                            }
+                        } else {
+                            $btn.text('❌ 操作失败');
+                        }
+                        $btn.prop('disabled', false);
+                    }).fail(function() {
+                        $btn.text('📶 网络错误');
                         $btn.prop('disabled', false);
                     });
                 });
@@ -937,10 +980,10 @@
         <?php
     } );
     
+    
     /**
      * 后台评论筛选：增加“走心评论”分类
      */
-    
     // 1. 在评论列表顶部增加“走心评论”链接
     add_filter( 'views_edit-comments', function ( $views ) {
         // 统计走心评论数量
@@ -1343,14 +1386,156 @@
     
     //禁用远程管理文件 xmlrpc.php 防爆破
     if(get_option('site_xmlrpc_switcher')) add_filter('xmlrpc_enabled', '__return_false');
+    /**
+     * 在评论表单中添加“私密评论”复选框
+     * 评论保存时，记录私密状态
+     */
+    add_action( 'wp_insert_comment', 'save_private_comment_meta', 10, 2 );
+    function save_private_comment_meta( $comment_id, $comment ) {
+        if ( ! empty( $_POST['is_private_comment'] ) ) {
+            update_comment_meta( $comment_id, 'is_private_comment', '1' );
+        }
+    }
+    /**
+     * 根据权限过滤私密评论的显示内容
+     */
+    add_filter( 'comment_text', 'filter_private_comment_content', 10, 2 );
+    function filter_private_comment_content( $text, $comment, $symbol = false ) {
+        // 1. 检查是否为私密评论
+        $is_private = get_comment_meta( $comment->comment_ID, 'is_private_comment', true );
+        if ( ! $is_private ) {
+            return $text; // 非私密，原样返回
+        }
     
-    // // 默认评论前置@（调用时插入文本）// 评论添加@（提交时写入数据库）https://www.ludou.org/wordpress-comment-reply-add-at.html
-    // function wp_comment_at($comment_text, $comment=''){
-    //     $parent = $comment->comment_parent;
-    //     if($parent>0) $comment_text = '<a href="#comment-' . $parent . '">@'. get_comment_author($parent) . '</a> , ' . $comment_text;
-    //     return $comment_text;
-    // }
-    // add_filter('comment_text' , 'wp_comment_at', 20, 2);
+        // 2. 判断当前访客是否有权查看
+        // 博主/管理员始终可见
+        if ( current_user_can( 'moderate_comments' ) ) {
+            return $text;
+        }
+    
+        $current_user = wp_get_current_user();
+        $commenter    = wp_get_current_commenter();
+    
+        // 登录用户且是评论作者
+        if ( $comment->user_id && $current_user->ID == $comment->user_id ) {
+            return $text;
+        }
+    
+        // 匿名访客，但邮箱 Cookie 匹配
+        if ( ! empty( $commenter['comment_author_email'] ) 
+            && strtolower( $commenter['comment_author_email'] ) == strtolower( $comment->comment_author_email ) ) {
+            return $text;
+        }
+    
+        // 3. 无权查看：返回占位提示，隐藏原文本
+        return $symbol ? ' [ Private Comment ] ' : '<small class="private-comment-notice" style="opacity: .75;filter: blur(2px);">'
+             . __( ' [ 这是一条私密评论，仅博主和评论本人可见 ] ', 'textdomain' )
+             . '</small>';
+    }
+    /**
+     * 在后台评论列表的行操作中添加“私密”切换链接(ajax)
+     */
+    add_filter( 'comment_row_actions', function ( $actions, $comment ) {
+        if ( ! current_user_can( 'moderate_comments' ) ) {
+            return $actions;
+        }
+    
+        $is_private = get_comment_meta( $comment->comment_ID, 'is_private_comment', true );
+        $nonce         = wp_create_nonce( 'wp_rest' );
+        $toggle_url    = rest_url( 'two-ber/v1/toggle-private?comment_id=' . $comment->comment_ID . '&_wpnonce=' . $nonce );
+    
+        $label = $is_private ? '🔓 取消私密' : '🔐 标记私密';
+    
+        $actions['is_private'] = '<a href="javascript:;" class="toggle-private-btn" data-url="' . esc_url( $toggle_url ) . '">' . esc_html( $label ) . '</a>';
+    
+        return $actions;
+    }, 10, 2 );
+    /**
+     * 注册 REST 路由
+     */
+    add_action( 'rest_api_init', function () {
+        register_rest_route( 'two-ber/v1', '/toggle-private', array(
+            'methods'             => 'GET',
+            'callback'            => 'toggle_private_comment_callback',
+            'permission_callback' => function () {
+                return current_user_can( 'moderate_comments' );
+            },
+        ) );
+    } );
+    
+    function toggle_private_comment_callback( WP_REST_Request $request ) {
+        $comment_id = absint( $request->get_param( 'comment_id' ) );
+        if ( ! $comment_id || ! get_comment( $comment_id ) ) {
+            return new WP_Error( 'invalid_comment', '评论不存在', array( 'status' => 400 ) );
+        }
+    
+        $is_private = get_comment_meta( $comment_id, 'is_private_comment', true ) == 1;
+        if ( $is_private ) {
+            delete_comment_meta( $comment_id, 'is_private_comment' );
+        } else {
+            update_comment_meta( $comment_id, 'is_private_comment', '1' );
+        }
+    
+        return array(
+            'success'    => true,
+            'is_private' => ! $is_private,
+        );
+    }
+    /**
+     * 后台评论筛选：增加“私密评论”分类
+     */
+    
+    // 1. 在评论列表顶部增加“私密评论”链接
+    add_filter( 'views_edit-comments', function ( $views ) {
+        // 统计私密评论数量（不限状态）
+        $count = get_comments( array(
+            'meta_key'   => 'is_private_comment',
+            'meta_value' => '1',
+            'status'     => 'all',
+            'count'      => true,
+        ) );
+    
+        // 判断当前是否处于“私密评论”筛选状态
+        $is_current = ( isset( $_GET['meta_key'] ) && $_GET['meta_key'] === 'is_private_comment' );
+        $class      = $is_current ? 'current' : '';
+    
+        // 构建链接：comment_status=all 显示所有状态的私密评论
+        $url = admin_url( 'edit-comments.php?comment_status=all&meta_key=is_private_comment&meta_value=1' );
+    
+        $views['private'] = sprintf(
+            '<a href="%s" class="%s">私密评论 <span class="count">(%d)</span></a>',
+            esc_url( $url ),
+            $class,
+            $count
+        );
+    
+        return $views;
+    } );
+    
+    // 2. 拦截评论查询，确保筛选生效
+    add_action( 'pre_get_comments', function ( $query ) {
+        // 只对后台生效
+        if ( ! is_admin() || ! function_exists( 'get_current_screen' ) ) {
+            return;
+        }
+    
+        // 只针对评论列表页
+        $screen = get_current_screen();
+        if ( ! $screen || 'edit-comments' !== $screen->id ) {
+            return;
+        }
+    
+        // 检测 URL 中是否携带了私密评论的参数
+        if ( isset( $_GET['meta_key'] ) && $_GET['meta_key'] === 'is_private_comment' ) {
+            $query->query_vars['meta_key']   = 'is_private_comment';
+            $query->query_vars['meta_value'] = '1';
+    
+            // 私密评论不限状态：如果没指定或指定为 all，就显式标记 all
+            if ( empty( $query->query_vars['status'] ) || $query->query_vars['status'] === 'all' ) {
+                $query->query_vars['status'] = 'all';
+            }
+        }
+    }, 10 );
     /**
      * 判断当前访客是否可以查看一条未审核的评论
      *
@@ -1399,10 +1584,6 @@
         if ( ! $comment ) {
             return $comment_text;
         }
-        // if ( $comment->comment_approved != '1') {
-        //     // 如果评论未审核且当前访客无权查看，则不输出任何内容
-        //     return can_view_unapproved_comment( $comment ) ? '<small style="opacity:.5;display:block;"> [ 等待评论审核，通过正常显示。] </small>' . $comment_text : '';
-        // }
         $parent_id = (int) $comment->comment_parent;
         if ( $parent_id > 0 ) {
             $parent_comment = get_comment( $parent_id );
@@ -1469,7 +1650,7 @@
                         );
                     </script>' . $content;
                 }
-                // // 普通模式（包括无缓存时显示加载文字）
+                // 普通模式（包括无缓存时显示加载文字）
                 $chatgpt_cat = in_chatgpt_cat();
                 $summary = get_post_gpt_summary($pid);
                 if (!$summary) {
@@ -2622,9 +2803,11 @@
              * 后台评论列表增加“AI 回复状态”列 + 重试按钮
              */
             add_filter( 'manage_edit-comments_columns', function ( $columns ) {
+                // 先删掉（防止重复），再追加到末尾
+                unset( $columns['ai_reply_status'] );
                 $columns['ai_reply_status'] = 'AI 评论状态';
                 return $columns;
-            } );
+            }, 99 );   // 优先级调高，最后执行，确保在末尾
             
             add_action( 'manage_comments_custom_column', function ( $column, $comment_id ) {
                 if ( 'ai_reply_status' !== $column ) return;
@@ -3165,6 +3348,8 @@
         
             // ---------- 3. 后台显示 AI 拦截原因 ----------
             add_filter( 'manage_edit-comments_columns', function ( $columns ) {
+                // 先删掉（防止重复），再追加到末尾
+                unset( $columns['ai_spam_reason'] );
                 $columns['ai_spam_reason'] = 'AI 审核意见';
                 return $columns;
             } );
@@ -3173,7 +3358,7 @@
                 if ( 'ai_spam_reason' === $column ) {
                     $comment = get_comment( $comment_id );
                     $reason = get_comment_meta( $comment_id, '_ai_spam_reason', true );
-            
+                    echo '<style>img{max-width:100px;vertical-align: middle;}.comment p img,img.wp-smiley,img[alt="emoji"]{width: 50px !important;height: auto !important;max-height: none !important;vertical-align: middle !important;}</style>';
                     if ( $comment && $comment->comment_approved === 'spam' ) {
                         // 垃圾评论：显示理由 + 撤销按钮
                         echo '<span style="color:red;">🚫 ' . esc_html( $reason ?: '被AI拦截') . '</span> ';
@@ -4905,7 +5090,7 @@
             $user_mail  = $comment->comment_author_email;
     
             $title = ' 「' . get_the_title($comment->comment_post_ID) . '」 收到一条来自 '.$comment->comment_author.' 的留言！';
-            $body  = '<style>.box{background-color:white;border-bottom:2px solid #EB6844;border-radius:10px;box-shadow:rgba(0,0,0,0.08) 0 0 18px;line-height:180%;width:500px;margin:50px auto;color:#555555;font-family:"Century Gothic","Trebuchet MS","Hiragino Sans GB",微软雅黑,"Microsoft Yahei",Tahoma,Helvetica,Arial,"SimSun",sans-serif;font-size:12px;}.box .head{border-bottom:1px solid whitesmoke;font-size:14px;font-weight:normal;padding-bottom:15px;margin-bottom:15px;text-align:center;line-height:28px;}.box .head h3{margin-bottom:0;margin:0;}.box .head .title{color:#EB6844;font-weight:bold;}.box .body{padding:0 15px;}.box .body .content{background-color:#f5f5f5;padding:10px 15px;margin:18px 0;word-wrap:break-word;border-radius:5px;}a{text-decoration:none!important;color:#EB6844;}img{max-width:100%;display:block;margin:0 auto;border-radius:inherit;border-bottom-left-radius:unset;border-bottom-right-radius:unset;}.button:hover{background:#EB6844;color:#ffffff;}.button{display:block;margin:0 auto;width:15%;line-height:35px;padding:0 15px;border:1px solid currentColor;border-radius:50px;text-align:center;font-weight:bold;}</style><div class="box"><img src="'.$img_cdn.'/images/google.gif"><h2 class="head"><span class="title">「'. get_option("blogname") .'」上有一条新评论！</span><p><a class="button"href="' . htmlspecialchars(get_comment_link($parent_id)) . '"target="_blank">点击查看</a></p></h2><div class="body"><p><strong>' . trim($comment->comment_author) . '：</strong></p><div class="content"><p><a class="at"href="#624a75eb1122b910ec549633">' . trim($comment->comment_content) . '</a></p></div></div></div>';
+            $body  = '<style>.box{background-color:white;border-bottom:2px solid #EB6844;border-radius:10px;box-shadow:rgba(0,0,0,0.08) 0 0 18px;line-height:180%;width:500px;margin:50px auto;color:#555555;font-family:"Century Gothic","Trebuchet MS","Hiragino Sans GB",微软雅黑,"Microsoft Yahei",Tahoma,Helvetica,Arial,"SimSun",sans-serif;font-size:12px;}.box .head{border-bottom:1px solid whitesmoke;font-size:14px;font-weight:normal;padding-bottom:15px;margin-bottom:15px;text-align:center;line-height:28px;}.box .head h3{margin-bottom:0;margin:0;}.box .head .title{color:#EB6844;font-weight:bold;}.box .body{padding:0 15px;}.box .body .content{background-color:#f5f5f5;padding:10px 15px;margin:18px 0;word-wrap:break-word;border-radius:5px;}a{text-decoration:none!important;color:#EB6844;}img{max-width:100%;display:block;margin:0 auto;border-radius:inherit;border-bottom-left-radius:unset;border-bottom-right-radius:unset;}.button:hover{background:#EB6844;color:#ffffff;}.button{display:block;margin:0 auto;width:15%;line-height:35px;padding:0 15px;border:1px solid currentColor;border-radius:50px;text-align:center;font-weight:bold;}</style><div class="box"><img src="'.$img_cdn.'/images/google.gif"><h2 class="head"><span class="title">「'. get_option("blogname") .'」上有一条新评论！</span><p><a class="button"href="' . get_comment_link($parent_id) . '"target="_blank">点击查看</a></p></h2><div class="body"><p><strong>' . trim($comment->comment_author) . '：</strong></p><div class="content"><p><a class="at"href="#624a75eb1122b910ec549633">' . trim($comment->comment_content) . '</a></p></div></div></div>'; //htmlspecialchars()
             $header = "\nContent-Type: text/html; charset=" . get_option('blog_charset') . "\n";
     
             if ( $user_mail != $admin_mail ) {
@@ -5672,6 +5857,7 @@
             // if ($parent>0) $content = '<a href="#comment-'.$parent.'">@'. get_comment_author($parent) . '</a> , ' . $content;
             $is_ai_comment = get_comment_meta( $id, '_2ber_ai_reply', true ) || get_comment_meta( $id, '_2ber_ai_processing', true ); //&& $comment->user_id === 0;
             $is_thoughtful_comment = get_comment_meta( $id, '_thoughtful_comment', true );
+            $is_private_comment = get_comment_meta( $id, 'is_private_comment', true );
             $is_ai_spam = get_comment_meta( $id, '_ai_spam_reason', true );
             // apply ai reply status
             ajax_ai_reply_status($comment);
@@ -5685,7 +5871,7 @@
             $comment_user_info = the_comment_full_info($email, $link);
             $url_outdated = $comment_user_info['url_outdated'];
     ?>
-            <div class="vcard magnetic glow<?php if (!$approved) echo ' auditing';if ($is_ai_comment) echo ' ai';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_ai_spam) echo ' spam'; ?>" data-ai-pending="<?php echo $comment->two_ber_ai_pending ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $id; ?>">
+            <div class="vcard magnetic glow<?php if (!$approved) echo ' auditing';if ($is_ai_comment) echo ' ai';if ($is_ai_spam) echo ' spam';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_private_comment) echo ' private'; ?>" data-ai-pending="<?php echo $comment->two_ber_ai_pending ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $id; ?>">
                 <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $link; ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>"  data-outdated="<?php echo $url_outdated; ?>">
                     <?php 
                         if (get_option('show_avatars')) {
@@ -5712,6 +5898,7 @@
                                 }
                                 echo $approved ? '<span class="vsys useragent">'.$userAgent['browser'].' / '.$userAgent['system'].' '. $userAgent['system_version'] .'</span>' : '<span class="vsys auditing"> 待审核 </span>'; //$userAgent['browser_version']
                                 if ($is_thoughtful_comment) echo '<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #' . $id . '</span>';
+                                if ($is_private_comment) echo '<span class="vsys vprivate">Private</span>';
                             }
                         ?>
                     </div>
@@ -5810,6 +5997,7 @@
                     $child->_comment_replytocom = get_permalink($child->comment_post_ID) . '?replytocom=' . $comment_ID . '#respond';
                     // add thoughtful comment
                     $child->_comment_thoughtful = get_comment_meta( $comment_ID, '_thoughtful_comment', true );
+                    $child->_comment_private = get_comment_meta( $comment_ID, 'is_private_comment', true );
                     $child->_comment_spam = get_comment_meta( $comment_ID, '_ai_spam_reason', true );
                     // apply ai reply status
                     ajax_ai_reply_status($child);
@@ -5853,6 +6041,7 @@
                 $each->_comment_replytocom = get_permalink($each->comment_post_ID) . '?replytocom=' . $comment_ID . '#respond';
                 // add thoughtful comment
                 $each->_comment_thoughtful = get_comment_meta( $comment_ID, '_thoughtful_comment', true );
+                $each->_comment_private = get_comment_meta( $comment_ID, 'is_private_comment', true );
                 $each->_comment_spam = get_comment_meta( $comment_ID, '_ai_spam_reason', true );
                 // apply comment_text filters
                 $each->comment_content = apply_filters( 'comment_text', $each->comment_content, $each );

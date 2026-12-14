@@ -407,7 +407,7 @@
                         foreach ($comments as $each) {
                             $id = $each->comment_ID;
                             $parent = $each->comment_parent;
-                            $content = $each->comment_content;
+                            $content = filter_private_comment_content($each->comment_content, $each, true); //$each->comment_content
                             if ($parent > 0) $content = '<span data-href="#comment-' . $parent . '">@'. get_comment_author($parent) . '</span> , ' . $content;
                             // filter image&canvas
                             $content = comment_strip_tags($content);;

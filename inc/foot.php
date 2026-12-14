@@ -243,11 +243,14 @@
         const iframe = document.getElementById('panorama');
         if (iframe && iframe instanceof HTMLElement) {
             // iframe.frameborder = 'no';
-            setTimeout(window.queueMicrotask(()=> {
-                iframe.width = '100%';
-                iframe.height = '100%';
-                iframe.src = iframe.dataset.src; //'https://node.2broear.com/'; //indexs.html
-            }), 0);
+            window.onload = function() {
+                setTimeout(window.queueMicrotask(()=> {
+                    iframe.width = '100%';
+                    iframe.height = '100%';
+                    iframe.title = 'panorama view';
+                    iframe.src = iframe.dataset.src; //'https://node.2broear.com/'; //indexs.html
+                }), 0);
+            }
         }
     // }
 <?php
@@ -603,7 +606,7 @@
                         e.preventDefault();
                         const wheelDelta = e.deltaY;
                         let currentPos = slideBox.scrollLeft;
-                        currentPos += wheelDelta * 8;
+                        currentPos += wheelDelta * 10;
                         // console.log(currentPos);
                         // if (currentPos == 0) // limites
                         // if (wheelDelta < 0) // scroll up

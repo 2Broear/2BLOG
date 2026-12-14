@@ -283,23 +283,28 @@
                                 $reply_context = $wp_ajax_comment ? '取消回复' : get_cancel_comment_reply_link('取消回复');
                                 echo '<span class="vsubmits vbtns" rel="nofollow" id="cancel-comment-reply-link" class="cancel-comment-reply-link" href="javascript:void(0);" style="display:' . $reply_states .';"> ' . $reply_context . '</span>';
                             ?>
-                            <span class="painting-btn" title="CANVAS 画图面板">「 涂鸦画板 」</span>
+                            <span class="painting-btn" title="CANVAS 你画我猜~">「 涂鸦画板 」</span>
                             <!--<span class="vemoji-btn">关闭表情</span>-->
-                            <span class="vpreview-btn"></span>
+                            <!--<span class="vpreview-btn"></span>-->
                             <?php
                                 $emojis_obj = new stdClass();
-                                $emojis_obj->bilibili = array('bilibili','bilibili 小电视');
+                                $emojis_obj->bilibili = array('bilibili','bilibili 表情包');
                                 $emojis_obj->heo = array('heo','Heo 表情包');
                                 $emojis_obj->bren = array('bren','FB 表情包');
                                 $emojis_default = $emojis_obj->bilibili; //heo
                                 // $emojis_switch = $emojis_obj->heo; //bilibili
                                 // print_r($emojis_obj);
-                                echo '<span class="ESwitch-btn" title="选择表情包" style="display:inherit;position: relative;"><u>'.$emojis_default[1].'</u><ol class="emoji_list magnetic glow" data-magnet-scale="1">';
+                                echo '<span class="ESwitch-btn" title="请选择你的表情！" style="display:inherit;position: relative;"><u>'.$emojis_default[1].'</u><ol class="emoji_list magnetic glow" data-magnet-scale="1">';
                                     foreach ($emojis_obj as $emoji) {
                                         echo '<li class="emoji_sw" data-emoji="'.$emoji[0].'">' . $emoji[1] . '</li>';
                                     }
                                 echo '</ol></span>';
                             ?>
+                            <span class="vprivate-btn" title="悄悄地说话，打枪的不要（勾选后评论仅你和博主可见）">
+                                <label for="is_private_comment">
+                                    <input type="checkbox" name="is_private_comment" id="is_private_comment" value="1" /><b>悄悄话~</b>
+                                </label>
+                            </span>
                         </div>
                         <div class="vcontrol">
                             <div class="col col-80 text-right">
@@ -437,6 +442,7 @@
                         $comment_ID = $comment->comment_ID;
                         $is_ai_comment = get_comment_meta( $comment_ID, '_2ber_ai_reply', true ) || get_comment_meta( $comment_ID, '_2ber_ai_processing', true );
                         $is_thoughtful_comment = get_comment_meta( $comment_ID, '_thoughtful_comment', true );
+                        $is_private_comment = get_comment_meta( $comment_ID, 'is_private_comment', true );
                         $is_ai_spam = get_comment_meta( $comment_ID, '_ai_spam_reason', true );
                         // apply ai reply status
                         ajax_ai_reply_status($comment);
@@ -451,7 +457,7 @@
                         $comment_user_info = the_comment_full_info($comment->comment_author_email, $comment->comment_author_url);
                         $url_outdated = $comment_user_info['url_outdated'];
                     ?>
-                        <div class="vcard magnetic glow<?php if ($is_ai_comment && !$is_ai_pending) echo ' ai';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_ai_spam) echo ' spam'; ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $comment_ID; ?>" data-ai-pending="<?php echo $is_ai_pending ?>">
+                        <div class="vcard magnetic glow<?php if ($is_ai_comment && !$is_ai_pending) echo ' ai';if ($is_ai_spam) echo ' spam';if ($is_thoughtful_comment) echo ' thoughtful';if ($is_private_comment) echo ' private'; ?>" data-magnet-scale="1" data-magnet-step="0" id="comment-<?php echo $comment_ID; ?>" data-ai-pending="<?php echo $is_ai_pending ?>">
                             <a class="noslide avatar" rel="nofollow crossorigin" href="<?php echo $comment_author_url = get_comment_author_url(); //normalize_comment_url(get_comment_author_url(), true); ?>" target="_blank" title="<?php echo $comment_user_info['tip_outdated']; ?>" data-outdated="<?php echo $url_outdated; ?>">
                                 <?php 
                                     if (get_option('show_avatars')) {
@@ -480,6 +486,7 @@
                                             $userAgent = get_userAgent_info($comment->comment_agent);
                                             echo $approved ? '<span class="vsys vagent">'.$userAgent['browser'].' / '.$userAgent['system'].' '. $userAgent['system_version'] .'</span>' : '<span class="vsys auditing">待审核</span>';
                                             if ($is_thoughtful_comment) echo '<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #' . $comment_ID . '</span>';
+                                            if ($is_private_comment) echo '<span class="vsys vprivate">Private</span>';
                                         }
                                     ?>
                                 </div>
@@ -531,7 +538,7 @@
                                             <em>2BER</em>
                                         </a>
                                         <span class="vsys vai">AI Comment #<?php echo $comment_ID; ?></span>
-                                        <span class="vsys useragent"> Comment Preview </span>
+                                        <!--<span class="vsys useragent"> Comment Preview </span>-->
                                     </div>
                                     <div class="vmeta">
                                         <span class="vtime"><?php echo get_comment_time('Y-m-d'); ?></span>
@@ -686,7 +693,7 @@
                         class_disabled: 'disabled',
                         class_loading: 'vloading',
                         class_drawing: 'drawing',
-                        emojis_bilibili: 'Bilibili 小电视',
+                        emojis_bilibili: 'Bilibili 表情包',
                         emojis_heo: 'HEO 表情包',
                         emojis_bren: 'FB 表情包',
                         emojis_on: '打开表情',
@@ -1002,7 +1009,8 @@
                               is_ai_spam = child._comment_spam,
                               is_ai_reply = child.user_id == 9527,
                               is_thoughtful_reply = child._comment_thoughtful != 0,
-                              ai_class = thoughtful_class = ai_reply = thoughtful_reply = '',
+                              is_private_reply = child._comment_private != 0,
+                              ai_class = thoughtful_class = private_class = ai_reply = thoughtful_reply = private_reply = '',
                               spam_class = is_ai_spam ? ' spam' : '',
                               ai_spam = is_ai_spam ? `<span class="vedited vspam" title="@2BER：${is_ai_spam}">Spam</span>` : '',
                               admin_tag = email == admin_md5mail ? '<span class="vsys vadmin">admin</span>' : (is_ai_reply ? '' : `<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="${user_info.lv_score}">${user_info.lv_output}</span>`),
@@ -1018,11 +1026,17 @@
                               ai_class = ' ai';
                               ai_reply = `<span class="vsys vai">AI Comment #${id}</span>`;
                               user_agent = '';
-                          } else if (is_thoughtful_reply) {
-                              thoughtful_class = ' thoughtful';
-                              thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                          } else {
+                              if (is_thoughtful_reply) {
+                                  thoughtful_class = ' thoughtful';
+                                  thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                              }
+                              if (is_private_reply) {
+                                  private_class = ' private';
+                                  private_reply = `<span class="vsys vprivate">Private</span>`;
+                              }
                           }
-                          output += `<div class="vcard magnetic glow${ai_class+thoughtful_class+spam_class}" data-ai-pending="${child.two_ber_ai_pending}" data-magnet-scale="1" data-magnet-step="0" id="comment-${id}"><a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"><img class="vimg" src="${avatar_cdn+'avatar/'+email}" width="50" height="50" alt="user_avatar"> </a><div class="vh" rootid="comment-${parent}"><div class="vhead"><a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"><em>${nick}</em></a>${ai_reply + admin_tag + is_approved + user_agent + thoughtful_reply}</div><div class="vmeta"><span class="vtime">${child.comment_date.slice(0, 10)}</span>${ai_spam + replytocom}</div><div class="vcontent"><p><a href="#comment-${parent}">@${child._comment_reply}</a> , ${content}</p></div></div></div>` + loop(child._comment_childs);
+                          output += `<div class="vcard magnetic glow${ai_class+thoughtful_class+private_class+spam_class}" data-ai-pending="${child.two_ber_ai_pending}" data-magnet-scale="1" data-magnet-step="0" id="comment-${id}"><a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"><img class="vimg" src="${avatar_cdn+'avatar/'+email}" width="50" height="50" alt="user_avatar"> </a><div class="vh" rootid="comment-${parent}"><div class="vhead"><a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"><em>${nick}</em></a>${ai_reply + admin_tag + is_approved + user_agent + thoughtful_reply + private_reply}</div><div class="vmeta"><span class="vtime">${child.comment_date.slice(0, 10)}</span>${ai_spam + replytocom}</div><div class="vcontent"><p><a href="#comment-${parent}">@${child._comment_reply}</a> , ${content}</p></div></div></div>` + loop(child._comment_childs);
                        }
                     }
                     return output;
@@ -1359,6 +1373,7 @@
                                                 is_ai_spam = each_comment._comment_spam,
                                                 is_ai_reply = each_comment.user_id == 9527,
                                                 is_thoughtful_reply = each_comment._comment_thoughtful != 0,
+                                                is_private_reply = each_comment._comment_private != 0,
                                                 ai_spam = is_ai_spam ? `<span class="vedited vspam" title="@2BER：${is_ai_spam}">Spam</span>` : '',
                                                 ai_reply = thoughtful_reply = '',
                                                 admin_tag = md5mail == admin_md5mail ? '<span class="vsys vadmin">admin</span>' : (is_ai_reply ? '' : `<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="${user_info.lv_score}">${user_info.lv_output}</span>`),
@@ -1378,9 +1393,15 @@
                                                 appendList.classList.add('ai');
                                                 ai_reply = `<span class="vsys vai">AI Comment #${id}</span>`;
                                                 user_agent = '';
-                                            } else if (is_thoughtful_reply) {
-                                                appendList.classList.add('thoughtful');
-                                                thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                                            } else {
+                                                  if (is_thoughtful_reply) {
+                                                    appendList.classList.add('thoughtful');
+                                                    thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                                                  }
+                                                  if (is_private_reply) {
+                                                    appendList.classList.add('private');
+                                                    thoughtful_reply = `<span class="vsys vprivate">Private</span>`;
+                                                  }
                                             }
                                             if (is_ai_spam) appendList.classList.add('spam');
                                             appendList.dataset.aiPending = each_comment.two_ber_ai_pending;
@@ -1582,6 +1603,7 @@
                                             "comment_post_ID": comment_cid,
                                             "comment_parent": comment_pid,
                                             "cf-turnstile-response": that.verify?.value, //t.dataset.token,
+                                            "is_private_comment": that.vwrap.querySelector("input#is_private_comment").checked ? 1 : '',
                                             'comment_nonce': t.dataset.nonce,
                                         }, true), function(res, result) {
                                             const no_comment = that.vlist.querySelector('.no_comment');

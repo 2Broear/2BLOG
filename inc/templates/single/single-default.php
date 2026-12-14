@@ -14,13 +14,13 @@
     <link type="text/css" rel="stylesheet" href="<?php echo $src_cdn; ?>/style/fancybox.css" />
     <style>
         details {
-            margin: auto;
-            padding: 10px 15px;
-            border-left: 3px solid var(--preset-6a);
-            box-sizing: border-box;
+            /*margin: auto;*/
+            /*padding: 10px 15px;*/
+            /*border-left: 3px solid var(--preset-6a);*/
+            /*box-sizing: border-box;*/
         }
         details > summary {
-            color: var(--preset-5a);
+            /*color: var(--preset-5a);*/
             font-weight: bold;
             /*opacity: .8;*/
         }
