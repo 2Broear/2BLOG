@@ -8,6 +8,7 @@
         return $year;
     }
 ?>
+<!--<div class="grid"></div>-->
 <div class="footer-all">
     <div class="footer-detector" id="end-news-all">
         <span id="end-end">END</span>

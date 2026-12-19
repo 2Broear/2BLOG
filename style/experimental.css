@@ -6,6 +6,26 @@
 **  @2026
 **
 **/
+
+.content-all-windows .content a:not(:has(*)):not(:empty) {
+    margin: auto 3px;
+}
+.content-all-windows .content a:not(:has(*)):not(:empty)::after {
+    content:'\e9cb';
+    margin-left: 2px;
+    font-size: 10px;
+    font-family: 'icomoon';
+    vertical-align: super;
+    opacity: .5;
+}
+
+
+.private-comment-notice {
+    /*opacity: .75;*/
+    filter: blur(2px);
+    cursor: help;
+}
+
 .v .vwrap .vedit.private:before,
 .v .vprivate-btn #is_private_comment:checked:after {
     opacity: .35;
@@ -18,7 +38,8 @@
     left: 5%;
     right: 5%;
     bottom: 0;
-    background: url(https://imgs.2broear.com/images/bilibili_wink.webp) center center / contain no-repeat;
+    /*background: url(https://imgs.2broear.com/images/bilibili_wink.webp) center center / contain no-repeat;*/
+    background: url(https://www.hsuyeung.com/img/comment_toolbar_bg.webp) center center / contain no-repeat;
     z-index: 0;
     opacity: 0;
     pointer-events: none;
@@ -207,14 +228,96 @@ body.dark .content-all {
     /*background-image: radial-gradient(transparent -18%, var(--preset-2b) 88%), url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='8' height='8' fill='none' stroke='rgb(255 255 255 / 0.15)'%3e%3cpath d='M0 .5H31.5V32'/%3e%3c/svg%3e");*/
     /*background-size: 100% 100vh, 20px 20px;*/
 }
-.win-top:after,
-.content-all {
-    /*background-image: radial-gradient(transparent 18%, var(--mirror) 88%), radial-gradient(var(--preset-e) 1px, var(--preset-fa) 1px);*/
-    /*background-size: 100% 100vh, 10px 10px;*/
-    /*background-position: center center, 0 0;*/
-    /*background-repeat: no-repeat, repeat;*/
-    /*background-attachment: fixed, scroll;*/
+
+/* 注册波纹--r 动画插值 */
+@property --r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
+
+/*.content-all::before,*/
+/*.content-all::after,*/
+body.dark .content-all,
+body.dark .win-top::after {
+    background-attachment: fixed;
+}
+.content-all {
+  position: relative;
+
+  --r-max: 160vmax;
+  --band: 140px * 2;
+  --feather: 280px;
+  --duration: 12s;
+  --glow-color: var(--theme-color, #eb6844);
+}
+
+/* dark 模式：SVG 网格 */
+/*body.dark .content-all {*/
+/*  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='8' height='8' fill='none' stroke='rgb(255 255 255 / 0.15)'%3e%3cpath d='M0 .5H31.5V32'/%3e%3c/svg%3e");*/
+/*  background-size: 20px 20px;*/
+/*}*/
+
+/* 亮层公共：mask、动画、定位(dark only) */
+body.dark .content-all::before,
+body.dark .content-all::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+
+  /* 默认模式亮层：点阵 */
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--glow-color) var(--glow-alpha), transparent) 1px,
+    transparent 1px
+  );
+  background-size: 10px 10px;
+
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent calc(var(--r) - var(--band)),
+    #000 var(--r),
+    transparent calc(var(--r) + var(--feather))
+  );
+  mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent calc(var(--r) - var(--band)),
+    #000 var(--r),
+    transparent calc(var(--r) + var(--feather))
+  );
+
+  animation: ringSpread var(--duration) linear infinite;
+  animation-fill-mode: backwards;   /* 延迟期用 from 状态，避免闪黑点 */
+  
+  will-change: mask-image;   /* 提示浏览器此属性即将变化，提前升层 */
+  transform: translateZ(0);  /* 强制启用 GPU 合成层（经典 hack） */
+}
+
+/* dark 模式亮层：网格 */
+body.dark .content-all::before,
+body.dark .content-all::after {
+  background-image:
+    linear-gradient(to right,  color-mix(in srgb, var(--glow-color) var(--glow-alpha), transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--glow-color) var(--glow-alpha), transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+body.dark .content-all::before {
+  --glow-alpha: 36%;
+  animation-delay: 0.5s;
+}
+
+body.dark .content-all::after {
+  --glow-alpha: 18%;
+  animation-delay: calc(var(--duration) / -2 + 0.5s);
+}
+
+@keyframes ringSpread {
+  from { --r: calc(var(--feather) * -1); }
+  to   { --r: var(--r-max); }
+}
+
 .win-top:after {
     width: 150%;
     height: 100px;
@@ -367,7 +470,7 @@ body.dark .ibox.quotes .iboxes .content p {
 }
 .ibox.quotes .iboxes .content p {
     margin: 10px auto;
-    opacity: 1;
+    opacity: .5;
 }
 
 /*body.dark .news-article-container .v .vlist .vcard:hover,*/

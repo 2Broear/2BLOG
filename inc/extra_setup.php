@@ -5,6 +5,409 @@
      * FUNC
      *--------------------------------------------------------------------------
     */
+    if (get_option('site_comment_doodle_switcher')) {
+        /* ============================================================
+         * 评论涂鸦优化：data:image 解析 → 静态图 GD 重编码 WebP → 落盘
+         * GIF 原样保留 .gif；动态 WebP 原样保留 .webp；不依赖 Imagick
+         * 放到子主题 functions.php 末尾；长期用建议改放 mu-plugins
+         * ============================================================ */
+        
+        if (!defined('WP_DOODLE_DIR')) {
+            define('WP_DOODLE_DIR', 'comment-doodles');
+            define('WP_DOODLE_MAX_SIDE', 1200);
+            define('WP_DOODLE_QUALITY', 78);
+            define('WP_DOODLE_MAX_IMAGES', 3);
+        
+            // 当前环境 post_max_size=50M，足够承载 10MB 二进制（base64 约 13.4MB）
+            define('WP_DOODLE_MAX_BIN', 10 * 1024 * 1024);
+            define('WP_DOODLE_MAX_B64', 14 * 1024 * 1024);
+            // 单条评论所有图片总预算，3×10MB 会顶到 ~40MB base64，留出余量收在 12MB
+            define('WP_DOODLE_TOTAL_BIN', 12 * 1024 * 1024);
+            // 静态重编码输出上限；GIF / 动态 WebP 原样落盘只受 MAX_BIN 限制
+            define('WP_DOODLE_MAX_OUT_BIN', 8 * 1024 * 1024);
+        
+            // memory_limit=256M，单帧 1200 万像素 GD 双份约 96MB
+            define('WP_DOODLE_MAX_PIXELS', 12000000);
+            // 原样保存不做 coalesce，帧数/总像素主要防超大动画
+            define('WP_DOODLE_MAX_FRAMES', 1000);
+            define('WP_DOODLE_MAX_ANIM_PIXELS', 50000000);
+        }
+        
+        if (!function_exists('wp_doodle_optimize_comment')) {
+        
+            /* ---------- 纯 PHP：统计 GIF 帧数 ---------- */
+            function wp_doodle_gif_frame_count($bin) {
+                if (strlen($bin) < 13) return 0;
+                if (substr($bin, 0, 6) !== 'GIF87a' && substr($bin, 0, 6) !== 'GIF89a') return 0;
+        
+                $len = strlen($bin);
+                $pos = 13; // header 6 + LSD 7
+        
+                $packed = ord($bin[10]);
+                if ($packed & 0x80) {
+                    $gctSize = 3 * (1 << (($packed & 0x07) + 1));
+                    $pos += $gctSize;
+                }
+        
+                $frames = 0;
+                while ($pos < $len) {
+                    $b = ord($bin[$pos]);
+                    $pos++;
+        
+                    if ($b === 0x3B) { // trailer
+                        break;
+                    } elseif ($b === 0x21) { // extension
+                        if ($pos >= $len) break;
+                        $pos++; // label
+                        while ($pos < $len) {
+                            $subLen = ord($bin[$pos]);
+                            $pos++;
+                            if ($subLen === 0) break;
+                            $pos += $subLen;
+                        }
+                    } elseif ($b === 0x2C) { // image descriptor
+                        $frames++;
+                        if ($pos + 9 > $len) break;
+                        $imgPacked = ord($bin[$pos + 8]);
+                        $pos += 9;
+                        if ($imgPacked & 0x80) {
+                            $lctSize = 3 * (1 << (($imgPacked & 0x07) + 1));
+                            $pos += $lctSize;
+                        }
+                        if ($pos >= $len) break;
+                        $pos++; // LZW minimum code size
+                        while ($pos < $len) {
+                            $subLen = ord($bin[$pos]);
+                            $pos++;
+                            if ($subLen === 0) break;
+                            $pos += $subLen;
+                        }
+                    } else {
+                        // 未知块，避免死循环
+                        break;
+                    }
+                }
+                return $frames;
+            }
+        
+            /* ---------- 纯 PHP：解析 WebP 宽高 / 是否动画 / ANMF 帧数 ---------- */
+            function wp_doodle_webp_info($bin) {
+                if (strlen($bin) < 20) return false;
+                if (substr($bin, 0, 4) !== 'RIFF' || substr($bin, 8, 4) !== 'WEBP') return false;
+        
+                $len = strlen($bin);
+                $pos = 12;
+                $w = 0;
+                $h = 0;
+                $animated = false;
+                $frames = 0;
+        
+                while ($pos + 8 <= $len) {
+                    $fourcc = substr($bin, $pos, 4);
+                    $sizeArr = unpack('V', substr($bin, $pos + 4, 4));
+                    $size = $sizeArr ? $sizeArr[1] : 0;
+                    $dataPos = $pos + 8;
+        
+                    if ($fourcc === 'VP8X' && $dataPos + 10 <= $len) {
+                        $flags = ord($bin[$dataPos]);
+                        $animated = (bool) ($flags & 0x02); // bit1: animation
+                        $w = (ord($bin[$dataPos + 4]) | (ord($bin[$dataPos + 5]) << 8) | (ord($bin[$dataPos + 6]) << 16)) + 1;
+                        $h = (ord($bin[$dataPos + 7]) | (ord($bin[$dataPos + 8]) << 8) | (ord($bin[$dataPos + 9]) << 16)) + 1;
+                    } elseif ($fourcc === 'ANMF') {
+                        $frames++;
+                    } elseif ($fourcc === 'VP8 ' && !$w && $dataPos + 10 <= $len) {
+                        // VP8 keyframe: 3 bytes frame tag + 3 bytes start code 9d 01 2a + 2 bytes w + 2 bytes h
+                        if (ord($bin[$dataPos + 3]) === 0x9d
+                            && ord($bin[$dataPos + 4]) === 0x01
+                            && ord($bin[$dataPos + 5]) === 0x2a) {
+                            $w = (ord($bin[$dataPos + 6]) | (ord($bin[$dataPos + 7]) << 8)) & 0x3fff;
+                            $h = (ord($bin[$dataPos + 8]) | (ord($bin[$dataPos + 9]) << 8)) & 0x3fff;
+                        }
+                    } elseif ($fourcc === 'VP8L' && !$w && $dataPos + 5 <= $len) {
+                        // VP8L: 1 byte signature 0x2f + 4 bytes bitstream
+                        $b = ord($bin[$dataPos + 1])
+                            | (ord($bin[$dataPos + 2]) << 8)
+                            | (ord($bin[$dataPos + 3]) << 16)
+                            | (ord($bin[$dataPos + 4]) << 24);
+                        $w = ($b & 0x3fff) + 1;
+                        $h = (($b >> 14) & 0x3fff) + 1;
+                    }
+        
+                    $pos = $dataPos + $size + ($size & 1);
+                }
+        
+                if ($w <= 0 || $h <= 0) return false;
+                if ($animated && $frames < 1) $frames = 1;
+        
+                return [
+                    'w' => $w,
+                    'h' => $h,
+                    'animated' => $animated,
+                    'frames' => $frames,
+                ];
+            }
+        
+            /* ---------- 兼容旧调用：只要宽高 ---------- */
+            function wp_doodle_webp_size($bin) {
+                $i = wp_doodle_webp_info($bin);
+                return $i ? [$i['w'], $i['h']] : false;
+            }
+        
+            add_filter('preprocess_comment', 'wp_doodle_optimize_comment', -5);
+        
+            function wp_doodle_optimize_comment($commentdata) {
+                if (empty($commentdata['comment_content'])) return $commentdata;
+        
+                $raw = $commentdata['comment_content'];
+        
+                // preprocess_comment 在 wp-comments-post.php 路径下拿到的是 slashed 内容：
+                // src=\"data:image...\"。先判断并 unslash，处理完再 slash 回去。
+                $is_slashed = (strpos($raw, 'src=\\"') !== false || strpos($raw, "src=\\'") !== false);
+                $content = $is_slashed ? wp_unslash($raw) : $raw;
+        
+                // 1) blob: URL 服务端拿不到内容，剥离
+                $content = preg_replace(
+                    '/<img\b[^>]*\bsrc=(["\'])blob:[^"\']+\1[^>]*>/i',
+                    '',
+                    $content
+                );
+        
+                // 2) 处理 data:image
+                if (stripos($content, 'data:image/') !== false) {
+                    $count = 0;
+                    $totalBin = 0;
+        
+                    $content = preg_replace_callback(
+                        '/<img\b[^>]*?\bsrc=(["\'])data:image\/(png|jpe?g|webp|gif);base64,([^"\']+)\1[^>]*>/i',
+                        function ($m) use (&$count, &$totalBin) {
+                            $count++;
+                            if ($count > WP_DOODLE_MAX_IMAGES) return '';
+        
+                            $rawB64 = preg_replace('/\s+/', '', $m[3]);
+                            if (strlen($rawB64) > WP_DOODLE_MAX_B64) return '';
+        
+                            $bin = base64_decode($rawB64, true);
+                            if ($bin === false) return '';
+                            if (strlen($bin) > WP_DOODLE_MAX_BIN) return '';
+        
+                            $totalBin += strlen($bin);
+                            if ($totalBin > WP_DOODLE_TOTAL_BIN) return '';
+        
+                            $magicGif = (substr($bin, 0, 6) === 'GIF87a' || substr($bin, 0, 6) === 'GIF89a');
+                            $magicWebp = (substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP');
+        
+                            $info = @getimagesizefromstring($bin);
+        
+                            if (!$info && $magicWebp) {
+                                $wi = wp_doodle_webp_info($bin);
+                                if ($wi) {
+                                    $info = [$wi['w'], $wi['h'], defined('IMAGETYPE_WEBP') ? IMAGETYPE_WEBP : 0];
+                                }
+                            }
+                            if (!$info && $magicGif && strlen($bin) >= 10) {
+                                $gw = ord($bin[6]) | (ord($bin[7]) << 8);
+                                $gh = ord($bin[8]) | (ord($bin[9]) << 8);
+                                $info = [$gw, $gh, IMAGETYPE_GIF];
+                            }
+                            if (!$info) return '';
+        
+                            list($w, $h) = $info;
+                            if ($w <= 0 || $h <= 0 || $w > 12000 || $h > 12000) return '';
+                            if ($w * $h > WP_DOODLE_MAX_PIXELS) return '';
+        
+                            // 按真实类型校验，不信任声明 MIME
+                            $realType = isset($info[2]) ? $info[2] : 0;
+                            $allowed = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF];
+                            if (defined('IMAGETYPE_WEBP')) $allowed[] = IMAGETYPE_WEBP;
+                            if ($realType && !in_array($realType, $allowed, true)) return '';
+        
+                            // ---------- GIF：原样落盘 .gif ----------
+                            if ($magicGif || $realType === IMAGETYPE_GIF) {
+                                $frames = wp_doodle_gif_frame_count($bin);
+                                if ($frames < 1) $frames = 1;
+        
+                                if ($frames > WP_DOODLE_MAX_FRAMES) {
+                                    error_log('DOODLE_FRAMES_TOO_MANY=' . $frames);
+                                    return '';
+                                }
+                                if ($frames > 1 && ($w * $h * $frames) > WP_DOODLE_MAX_ANIM_PIXELS) {
+                                    error_log('DOODLE_ANIM_PIXELS_TOO_MANY=' . ($w * $h * $frames));
+                                    return '';
+                                }
+        
+                                $url = wp_doodle_store_image($bin);
+                                if (!$url) return '';
+        
+                                return preg_replace(
+                                    '/\bsrc=(["\'])data:image\/[^"\']+\1/i',
+                                    'src="' . esc_url($url) . '"',
+                                    $m[0],
+                                    1
+                                );
+                            }
+        
+                            // ---------- WebP：动态原样落盘，静态再重编码 ----------
+                            if ($magicWebp) {
+                                $wi = wp_doodle_webp_info($bin);
+                                if ($wi && $wi['animated']) {
+                                    $frames = max(1, (int) $wi['frames']);
+        
+                                    if ($frames > WP_DOODLE_MAX_FRAMES) {
+                                        error_log('DOODLE_WEBP_FRAMES_TOO_MANY=' . $frames);
+                                        return '';
+                                    }
+                                    if (($w * $h * $frames) > WP_DOODLE_MAX_ANIM_PIXELS) {
+                                        error_log('DOODLE_WEBP_ANIM_PIXELS_TOO_MANY=' . ($w * $h * $frames));
+                                        return '';
+                                    }
+        
+                                    $url = wp_doodle_store_image($bin);
+                                    if (!$url) return '';
+        
+                                    return preg_replace(
+                                        '/\bsrc=(["\'])data:image\/[^"\']+\1/i',
+                                        'src="' . esc_url($url) . '"',
+                                        $m[0],
+                                        1
+                                    );
+                                }
+                            }
+        
+                            // ---------- 静态图：PNG/JPEG/静态 WebP 重编码 ----------
+                            $out = wp_doodle_reencode_image($bin, $w, $h);
+        
+                            // 兜底：GD 不支持 WebP 等导致重编码失败时，原样存合法 WebP，避免空图
+                            if (!$out && $magicWebp) {
+                                $out = $bin;
+                            }
+                            if (!$out) return '';
+                            if (strlen($out) > WP_DOODLE_MAX_OUT_BIN) return '';
+        
+                            $url = wp_doodle_store_image($out);
+                            if (!$url) return '';
+        
+                            return preg_replace(
+                                '/\bsrc=(["\'])data:image\/[^"\']+\1/i',
+                                'src="' . esc_url($url) . '"',
+                                $m[0],
+                                1
+                            );
+                        },
+                        $content
+                    );
+                }
+        
+                // 3) 长度兜底：仍异常长则标记待审
+                if (strlen($content) > 300000) {
+                    add_filter('pre_comment_approved', 'wp_doodle_force_pending', 99);
+                }
+        
+                $commentdata['comment_content'] = $is_slashed ? wp_slash($content) : $content;
+                return $commentdata;
+            }
+        
+            function wp_doodle_force_pending($approved) {
+                return 0;
+            }
+        
+            /* ---------- 静态图重编码：纯 GD，不依赖 Imagick ---------- */
+            function wp_doodle_reencode_image($bin, $w, $h, $maxSide = WP_DOODLE_MAX_SIDE, $quality = WP_DOODLE_QUALITY) {
+                $scale = min(1, $maxSide / max($w, $h), sqrt(16000000 / ($w * $h)));
+                $nw = max(1, (int) round($w * $scale));
+                $nh = max(1, (int) round($h * $scale));
+        
+                if (!function_exists('imagecreatefromstring')) return false;
+                $src = @imagecreatefromstring($bin);
+                if (!$src) return false;
+        
+                $dst = imagecreatetruecolor($nw, $nh);
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+                imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        
+                $gi = function_exists('gd_info') ? gd_info() : [];
+                $webp = function_exists('imagewebp') && !empty($gi['WebP Support']);
+        
+                ob_start();
+                if ($webp) {
+                    imagewebp($dst, null, $quality);
+                    $out = ob_get_clean();
+                } else {
+                    $flat = imagecreatetruecolor($nw, $nh);
+                    imagefill($flat, 0, 0, imagecolorallocate($flat, 255, 255, 255));
+                    imagecopy($flat, $dst, 0, 0, 0, 0, $nw, $nh);
+                    imagejpeg($flat, null, $quality);
+                    $out = ob_get_clean();
+                    imagedestroy($flat);
+                }
+        
+                imagedestroy($src);
+                imagedestroy($dst);
+                return $out ?: false;
+            }
+        
+            function wp_doodle_store_image($bin) {
+                $up = wp_upload_dir();
+                if (!empty($up['error'])) return false;
+        
+                $sub = date('Y/m');
+                $baseDir = trailingslashit($up['basedir']) . WP_DOODLE_DIR;
+                $dir = $baseDir . '/' . $sub;
+                if (!wp_mkdir_p($dir)) return false;
+        
+                // 目录不可执行/不可列目录（Apache）
+                $htaccess = $baseDir . '/.htaccess';
+                if (!file_exists($htaccess)) {
+                    @file_put_contents(
+                        $htaccess,
+                        "Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar|php[0-9])$\">\n    Require all denied\n</FilesMatch>\n"
+                    );
+                }
+        
+                // 按魔数判断真实格式，不信任声明 MIME
+                $ext = 'webp';
+                if (substr($bin, 0, 3) === "\xFF\xD8\xFF") {
+                    $ext = 'jpg';
+                } elseif (substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP') {
+                    $ext = 'webp';
+                } elseif (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                    $ext = 'png';
+                } elseif (substr($bin, 0, 6) === 'GIF87a' || substr($bin, 0, 6) === 'GIF89a') {
+                    $ext = 'gif';
+                }
+        
+                $name = sha1($bin) . '-' . wp_generate_password(8, false) . '.' . $ext;
+                $file = $dir . '/' . $name;
+                if (file_put_contents($file, $bin, LOCK_EX) === false) return false;
+                @chmod($file, 0644);
+        
+                return trailingslashit($up['baseurl']) . WP_DOODLE_DIR . '/' . $sub . '/' . $name;
+            }
+        
+            // 删除评论时清理对应文件（具名函数，避免闭包重复挂钩）
+            add_action('delete_comment', 'wp_doodle_cleanup_files');
+        
+            function wp_doodle_cleanup_files($comment_id) {
+                $c = get_comment($comment_id);
+                if (!$c || empty($c->comment_content)) return;
+        
+                if (!preg_match_all('#src=["\']([^"\']+comment-doodles/[^"\']+)["\']#i', $c->comment_content, $m)) {
+                    return;
+                }
+        
+                $up = wp_upload_dir();
+                $base = trailingslashit($up['baseurl']);
+                foreach ($m[1] as $url) {
+                    if (strpos($url, $base) !== 0) continue;
+                    $rel = substr($url, strlen($base));
+                    $path = trailingslashit($up['basedir']) . $rel;
+                    if (is_file($path)) @unlink($path);
+                }
+            }
+        }
+    }
+
     // disable in-site  ping-back comment notification
     add_action( 'pre_ping', function ( &$links ) {
         $home = home_url();
@@ -1428,7 +1831,7 @@
         }
     
         // 3. 无权查看：返回占位提示，隐藏原文本
-        return $symbol ? ' [ Private Comment ] ' : '<small class="private-comment-notice" style="opacity: .75;filter: blur(2px);">'
+        return $symbol ? ' [ Hidden Comment ] ' : '<small class="private-comment-notice" title="[ Hidden Comment ]">'
              . __( ' [ 这是一条私密评论，仅博主和评论本人可见 ] ', 'textdomain' )
              . '</small>';
     }
@@ -3002,6 +3405,7 @@
             } );
             
         }
+        
         
         /**
          * 
@@ -5721,18 +6125,18 @@
                     $years_diff = floor( ( time() - $first_ts ) / ( 365 * DAY_IN_SECONDS ) );
                     
                     if ( $years_diff > 0 ) {
-                        $score += $years_diff * 5;
+                        $score += $years_diff * 12;
                     }
                 }
                 
                 // 1. 基础积分映射 (先算出基础等级，不带 +/-)
-                if ( $score >= 150 ) {
+                if ( $score >= 200 ) {
                     $level = 'lv7'; 
-                } elseif ( $score >= 120 ) {
+                } elseif ( $score >= 150 ) {
                     $level = 'lv6'; 
-                } elseif ( $score >= 80 ) {
+                } elseif ( $score >= 100 ) {
                     $level = 'lv5'; 
-                } elseif ( $score >= 50 ) {
+                } elseif ( $score >= 60 ) {
                     $level = 'lv4'; 
                 } elseif ( $score >= 30 ) {
                     $level = 'lv3'; 
@@ -5765,7 +6169,7 @@
                     $user_first_year = (int) date( 'Y', strtotime( $info['first_comment_date'] ) );
                     $site_age_years  = (int) date( 'Y' ) - $site_first_year;
                     
-                    if ( $site_age_years >= 3 && $user_first_year <= $site_first_year ) {
+                    if ( $site_age_years >= 3 && $user_first_year <= $site_first_year || $comment_count >= 233 ) {
                         // 判定标准：评论数 <= 15 为潜水(-)，> 15 为活跃(+)
                         $suffix = ( $comment_count <= 15 ) ? '-' : '+'; //'⁻' : '⁺';
                         $level  = $level . $suffix;

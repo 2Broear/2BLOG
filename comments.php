@@ -721,7 +721,6 @@
                         drawHistory: [],
                     },
                 },
-                
                 move: function(down_x, down_y, move_x, move_y) {
                     if (this.reply_obj.canvas.trigger == true) {
                         this.vctx.lineTo(down_x, down_y);
@@ -734,100 +733,374 @@
                         this.vctx.stroke();
                     }
                 },
+                
                 draw: function() {
                     const that = this;
                     this.vcanvas.onmousedown = (omd) => {
                         that.dom.classList.add(that.reply_obj.context.class_drawing);
                         let down_x = omd.offsetX,
                             down_y = omd.offsetY;
-                        // console.log(down_x, "," + down_y);
+                
                         that.vcanvas.onmousemove = (omm) => {
-                            // that.clearSelect('none');
                             let move_x = omm.offsetX,
                                 move_y = omm.offsetY;
                             that.move(down_x, down_y, move_x, move_y);
                             down_x = move_x;
                             down_y = move_y;
+                
                             that.vcanvas.onmouseup = () => {
-                                that.exportCanvas();
                                 that.move(down_x, down_y, move_x, move_y);
+                                that.exportCanvas();
                             }
                         }
                         that.vcanvas.onmouseup = () => that.exportCanvas();
                     };
+                
                     this.vcanvas.ontouchstart = (ots) => {
                         ots.preventDefault();
                         let boundingTopStart = that.vcanvas.getBoundingClientRect().top,
                             boundingLeftStart = that.vcanvas.getBoundingClientRect().left,
                             down_x = ots.touches[0].clientX - boundingLeftStart,
                             down_y = ots.touches[0].clientY - boundingTopStart;
-                        // console.log(down_x, "," + down_y);
+                
                         that.vcanvas.ontouchmove = (otm) => {
                             otm.preventDefault();
-                            // that.clearSelect('none');
                             let boundingTopMove = that.vcanvas.getBoundingClientRect().top,
                                 boundingLeftMove = that.vcanvas.getBoundingClientRect().left,
                                 move_x = otm.changedTouches[0].clientX - boundingLeftMove,
                                 move_y = otm.changedTouches[0].clientY - boundingTopMove;
-                            // console.log(move_x + ',' + move_y);
+                
                             that.move(down_x, down_y, move_x, move_y);
                             down_x = move_x;
                             down_y = move_y;
+                
                             that.vcanvas.ontouchend = () => {
-                                that.exportCanvas();
                                 that.move(down_x, down_y, move_x, move_y);
+                                that.exportCanvas();
                             }
                         }
                     }
                 },
+                
                 redraw: function() {
-                    this.reply_obj.canvas.drawCount < this.reply_obj.canvas.drawHistory.length ? this.reply_obj.canvas.drawCount++ : this.reply_obj.canvas.drawCount = this.reply_obj.canvas.drawHistory.length;
-                    let stepfoward = this.reply_obj.canvas.drawHistory[this.reply_obj.canvas.drawCount - 1];
-                        img = '<img id="draw" src="' + stepfoward + '" />';
-                    stepfoward != undefined ? (this.reply_obj.canvas.vitual.src = stepfoward, this.vtext.value = img, this.vtext.focus()) : false;
+                    const canvasObj = this.reply_obj.canvas;
+                    canvasObj.drawCount < canvasObj.drawHistory.length
+                        ? canvasObj.drawCount++
+                        : canvasObj.drawCount = canvasObj.drawHistory.length;
+                
+                    let stepfoward = canvasObj.drawHistory[canvasObj.drawCount - 1];
+                    if (stepfoward != undefined) {
+                        canvasObj.vitual.src = stepfoward;
+                        this.currentCanvasBlobUrl = stepfoward;
+                        this.setVText(stepfoward);
+                        this.vtext.focus && this.vtext.focus();
+                    }
                     this.clearCanvas();
-                    this.reply_obj.canvas.vitual.onload = () => this.vctx.drawImage(this.reply_obj.canvas.vitual, 0, 0);
+                    canvasObj.vitual.onload = () => this.vctx.drawImage(canvasObj.vitual, 0, 0);
                 },
+                
                 undraw: function() {
-                    this.reply_obj.canvas.drawCount > 0 ? this.reply_obj.canvas.drawCount-- : this.reply_obj.canvas.drawCount = 0;
-                    this.reply_obj.canvas.drawCount <= 1 ? (this.vtext.value = null, this.vtext.focus()) : false;
-                    let stepback = this.reply_obj.canvas.drawHistory[this.reply_obj.canvas.drawCount - 1];
-                        img = '<img id="draw" src="' + stepback + '" />';
-                    stepback != undefined ? (this.reply_obj.canvas.vitual.src = stepback, this.vtext.value = img, this.vtext.focus()) : false;
+                    const canvasObj = this.reply_obj.canvas;
+                    canvasObj.drawCount > 0 ? canvasObj.drawCount-- : canvasObj.drawCount = 0;
+                
+                    let stepback = canvasObj.drawHistory[canvasObj.drawCount - 1];
+                    if (stepback != undefined) {
+                        canvasObj.vitual.src = stepback;
+                        this.currentCanvasBlobUrl = stepback;
+                        this.setVText(stepback);
+                        this.vtext.focus && this.vtext.focus();
+                    } else {
+                        this.currentCanvasBlobUrl = null;
+                        this.setVText(null);
+                        this.vtext.focus && this.vtext.focus();
+                    }
                     this.clearCanvas();
-                    this.reply_obj.canvas.vitual.onload = () => this.vctx.drawImage(this.reply_obj.canvas.vitual, 0, 0);
+                    canvasObj.vitual.onload = () => this.vctx.drawImage(canvasObj.vitual, 0, 0);
                 },
+                
                 eraser: function(t) {
-                	this.reply_obj.canvas.trigger == false ? (this.reply_obj.canvas.trigger = true, t.innerText = this.reply_obj.context.canvas_erased) : (this.reply_obj.canvas.trigger = false, t.innerText = this.reply_obj.context.canvas_eraser);
+                    this.reply_obj.canvas.trigger == false
+                        ? (this.reply_obj.canvas.trigger = true, t.innerText = this.reply_obj.context.canvas_erased)
+                        : (this.reply_obj.canvas.trigger = false, t.innerText = this.reply_obj.context.canvas_eraser);
                 },
+                
                 clears: function(focus = false) {
-                	this.clearCanvas();
-                	this.vtext.value = null;
-                	if (focus) this.vtext.focus()
+                    const canvasObj = this.reply_obj.canvas;
+                
+                    (canvasObj.drawHistory || []).forEach(url => {
+                        if (/^blob:/i.test(url)) {
+                            try { URL.revokeObjectURL(url); } catch (e) {}
+                        }
+                    });
+                    canvasObj.drawHistory = [];
+                    canvasObj.drawCount = 0;
+                    this.currentCanvasBlobUrl = null;
+                
+                    (this.pastedImages || []).forEach(url => {
+                        if (/^blob:/i.test(url)) {
+                            try { URL.revokeObjectURL(url); } catch (e) {}
+                        }
+                    });
+                    this.pastedImages = [];
+                
+                    this.clearCanvas();
+                    this.setVText(null);
+                    if (focus) this.vtext.focus && this.vtext.focus();
                 },
+                
                 unbindCanvas: function() {
                     this.vcanvas.onmousedown = null;
                     this.vcanvas.onmousemove = null;
                     this.vcanvas.onmouseup = null;
-                    // this.clearSelect();
                     this.vcanvas.ontouchstart = null;
                     this.vcanvas.ontouchmove = null;
                     this.vcanvas.ontouchend = null;
                 },
-                exportCanvas: function(filetype = 'image/png', quality = 0.92) {
-                    // console.log('draw done.');
+                
+                /* ---------------- 组合 vtext 内容 ---------------- */
+                setVText: function(canvasUrl) {
+                    const pasted = (this.pastedImages || []).map(function(url) {
+                        return '<img src="' + url + '" />';
+                    }).join('');
+                    const canvasHtml = canvasUrl ? '<img id="draw" src="' + canvasUrl + '" />' : '';
+                    this.vtext.value = pasted + canvasHtml;
+                },
+                
+                /* ---------------- 绑定粘贴 ---------------- */
+                bindPaste: function() {
+                    if (!this.vtext || this._pasteBound) return;
+                    this._pasteBound = true;
+                    const that = this;
+                    this.vtext.addEventListener('paste', function(e) {
+                        that.handlePaste(e);
+                    });
+                },
+                
+                handlePaste: function(e) {
+                    const cd = e.clipboardData || window.clipboardData;
+                    if (!cd) return;
+                
+                    let files = [];
+                
+                    if (cd.items) {
+                        for (let i = 0; i < cd.items.length; i++) {
+                            const it = cd.items[i];
+                            if (it.kind === 'file' && /^image\//i.test(it.type)) {
+                                const f = it.getAsFile();
+                                if (f) files.push(f);
+                            }
+                        }
+                    }
+                
+                    if (!files.length && cd.files) {
+                        for (let i = 0; i < cd.files.length; i++) {
+                            if (/^image\//i.test(cd.files[i].type)) {
+                                files.push(cd.files[i]);
+                            }
+                        }
+                    }
+                
+                    if (!files.length) return;
+                
+                    e.preventDefault();
+                
+                    const MAX_TOTAL = 3;
+                    const used = (this.pastedImages ? this.pastedImages.length : 0)
+                        + (this.currentCanvasBlobUrl ? 1 : 0);
+                    const remain = Math.max(0, MAX_TOTAL - used);
+                    if (remain <= 0) {
+                        alert('最多粘贴 ' + MAX_TOTAL + ' 张图片（含画板图）');
+                        return;
+                    }
+                    files = files.slice(0, remain);
+                
+                    const that = this;
+                    files.forEach(function(file) {
+                        that.compressFileToBlobUrl(file, function(blobUrl) {
+                            if (!blobUrl) return;
+                            that.pastedImages = that.pastedImages || [];
+                            that.pastedImages.push(blobUrl);
+                            that.setVText(that.currentCanvasBlobUrl || null);
+                        });
+                    });
+                },
+                
+                /* ---------------- 粘贴图片压缩为 blob URL ---------------- */
+                compressFileToBlobUrl: function(file, callback) {
+                    const MAX_W = 1600;
+                    const MAX_H = 1600;
+                    const MAX_PIXELS = 4000000;
+                    const TARGET_BYTES = 150 * 1024;
+                
+                    let supportsWebp = false;
+                    try {
+                        const c = document.createElement('canvas');
+                        supportsWebp = c.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+                    } catch (e) {}
+                
+                    const fmt = supportsWebp ? 'image/webp' : 'image/jpeg';
+                    const quality = 0.78;
+                
+                    const srcUrl = URL.createObjectURL(file);
+                    const img = new Image();
+                
+                    img.onload = function() {
+                        URL.revokeObjectURL(srcUrl);
+                
+                        const sw = img.naturalWidth || img.width || 1;
+                        const sh = img.naturalHeight || img.height || 1;
+                
+                        const scaleBySide = Math.min(1, MAX_W / sw, MAX_H / sh);
+                        const scaleByPixels = Math.min(1, Math.sqrt(MAX_PIXELS / (sw * sh)));
+                        const initialScale = Math.min(scaleBySide, scaleByPixels);
+                
+                        function encode(scale, q, attempt) {
+                            const w = Math.max(1, Math.round(sw * scale));
+                            const h = Math.max(1, Math.round(sh * scale));
+                
+                            const out = document.createElement('canvas');
+                            out.width = w;
+                            out.height = h;
+                            const ctx = out.getContext('2d');
+                
+                            if (/jpe?g/i.test(fmt)) {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fillRect(0, 0, w, h);
+                            }
+                
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            ctx.drawImage(img, 0, 0, w, h);
+                
+                            out.toBlob(function(blob) {
+                                if (!blob) {
+                                    out.width = out.height = 0;
+                                    callback(null);
+                                    return;
+                                }
+                
+                                if (blob.size > TARGET_BYTES && q > 0.55) {
+                                    out.width = out.height = 0;
+                                    encode(scale, Math.max(0.55, q - 0.12), attempt + 1);
+                                    return;
+                                }
+                                if (blob.size > TARGET_BYTES && q <= 0.55 && scale > 0.5 && attempt < 4) {
+                                    out.width = out.height = 0;
+                                    encode(scale * 0.82, 0.65, attempt + 1);
+                                    return;
+                                }
+                
+                                const blobUrl = URL.createObjectURL(blob);
+                                out.width = out.height = 0;
+                
+                                console.log('粘贴图片压缩:', fmt, w + 'x' + h,
+                                    Math.round(blob.size / 1024) + 'KB',
+                                    'data64约', Math.round(blob.size * 4 / 3), '字符');
+                
+                                callback(blobUrl);
+                            }, fmt, q);
+                        }
+                
+                        encode(initialScale, quality, 0);
+                    };
+                
+                    img.onerror = function() {
+                        URL.revokeObjectURL(srcUrl);
+                        callback(null);
+                    };
+                
+                    img.src = srcUrl;
+                },
+                
+                /* ---------------- 画板导出：以画板实时宽高为准 ---------------- */
+                exportCanvas: function(filetype = 'image/webp', quality = 0.78) {
                     const that = this;
                     this.dom.classList.remove(this.reply_obj.context.class_drawing);
                     this.unbindCanvas();
                     this.draw();
-                    this.vcanvas.toBlob(function(blob) {
-                        let blobUrl = URL.createObjectURL(blob),
-                            imgDom = `<img id="draw" src="${blobUrl}" />`;
-                        that.vtext.value = imgDom; //+=
-                        that.reply_obj.canvas.drawCount = that.reply_obj.canvas.drawHistory.length + 1;
-                        that.reply_obj.canvas.drawHistory.push(blobUrl);
-                    }, filetype, quality)
+                
+                    const src = this.vcanvas;
+                    const sw = src.width || src.clientWidth || 1;
+                    const sh = src.height || src.clientHeight || 1;
+                
+                    const GUARD_SIDE = 1600;
+                    const GUARD_PIXELS = 4000000;
+                    const TARGET_BYTES = 80 * 1024;
+                
+                    const supportsWebp = (function () {
+                        try {
+                            const c = document.createElement('canvas');
+                            return c.toDataURL('image/webp').indexOf('data:image/webp') === 0;
+                        } catch (e) {
+                            return false;
+                        }
+                    })();
+                
+                    let fmt = filetype;
+                    if (!fmt || !/^image\/(png|jpe?g|webp)$/i.test(fmt) || /png/i.test(fmt)) {
+                        fmt = supportsWebp ? 'image/webp' : 'image/jpeg';
+                    }
+                    if (/webp/i.test(fmt) && !supportsWebp) {
+                        fmt = 'image/jpeg';
+                    }
+                
+                    function encode(scale, q, attempt) {
+                        let w = Math.max(1, Math.round(sw * scale));
+                        let h = Math.max(1, Math.round(sh * scale));
+                
+                        const out = document.createElement('canvas');
+                        out.width = w;
+                        out.height = h;
+                        const ctx = out.getContext('2d');
+                
+                        if (/jpe?g/i.test(fmt)) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                        }
+                
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(src, 0, 0, w, h);
+                
+                        out.toBlob(function (blob) {
+                            if (!blob) {
+                                out.width = out.height = 0;
+                                return;
+                            }
+                
+                            if (blob.size > TARGET_BYTES && q > 0.55) {
+                                out.width = out.height = 0;
+                                encode(scale, Math.max(0.55, q - 0.12), attempt + 1);
+                                return;
+                            }
+                            if (blob.size > TARGET_BYTES && q <= 0.55 && scale > 0.5 && attempt < 4) {
+                                out.width = out.height = 0;
+                                encode(scale * 0.82, 0.65, attempt + 1);
+                                return;
+                            }
+                
+                            const blobUrl = URL.createObjectURL(blob);
+                            that.currentCanvasBlobUrl = blobUrl;
+                            that.setVText(blobUrl);
+                
+                            that.reply_obj.canvas.drawCount = that.reply_obj.canvas.drawHistory.length + 1;
+                            that.reply_obj.canvas.drawHistory.push(blobUrl);
+                
+                            console.log('导出:', fmt, out.width + 'x' + out.height,
+                                        Math.round(blob.size / 1024) + 'KB',
+                                        'data64约', Math.round(blob.size * 4 / 3), '字符');
+                
+                            out.width = out.height = 0;
+                        }, fmt, q);
+                    }
+                
+                    const scaleBySide = Math.min(1, GUARD_SIDE / sw, GUARD_SIDE / sh);
+                    const scaleByPixels = Math.min(1, Math.sqrt(GUARD_PIXELS / (sw * sh)));
+                    const initialScale = Math.min(scaleBySide, scaleByPixels);
+                
+                    encode(initialScale, quality, 0);
                 },
+                
                 initCanvas: function(reinit = false) {
                     this.vcanvas.width = this.reply_obj.canvas.width;
                     this.vcanvas.height = this.reply_obj.canvas.height;
@@ -836,26 +1109,27 @@
                     this.reply_obj.canvas.number.style.border = "1px solid whitesmoke";
                     this.vctx.lineWidth = this.reply_obj.canvas.number.value = this.reply_obj.canvas.lineBold;
                     this.vctx.strokeStyle = this.reply_obj.canvas.color.value = this.reply_obj.canvas.lineColor;
-                    // update canvas size only
+                
+                    this.pastedImages = this.pastedImages || [];
+                    this.bindPaste();
+                
                     if (reinit) return;
                     this.draw();
                 },
+                
                 resizeCanvas: function(redraw = false) {
                     const canvas = this.vwrap.querySelector('.canvas_paint_board');
                     const canvasWidth = canvas.offsetWidth;
-                    // update issue: ensure visible-canvas && size-changed before update canvas size
                     if (canvasWidth > 0 && canvasWidth !== this.reply_obj.canvas.width) {
-                        this.reply_obj.canvas.width = canvasWidth;  // update realtime-canvas width
-                        this.initCanvas(true);  // re-init canvas size
-                        if (redraw) this.redraw();  // return to newest drawHistory
+                        this.reply_obj.canvas.width = canvasWidth;
+                        this.initCanvas(true);
+                        if (redraw) this.redraw();
                     }
                 },
+                
                 clearCanvas: function() {
                     this.vctx.clearRect(0, 0, this.reply_obj.canvas.width, this.reply_obj.canvas.height);
                 },
-                // clearSelect: function(state = '') {
-                //     document.body.style.userSelect = state;
-                // },
                 
                 filterComments: function(callback, comments) {
                     comments = comments || this.vtext.value;
@@ -881,35 +1155,55 @@
                     }
                 ?>
                     // XSS filter
-                    comments = comments.replace(/<script.*?>.*?<\/script>/gi,''); //comments || this.vtext.value;
-                    // BLOB filter
-                    var blobStrArr = comments.match(/blob.*?"/g);
-                    if (blobStrArr) {
-                        let that = this,
-                            xhr = new XMLHttpRequest,
-                            tempBaseArr = [];
-                        xhr.responseType = 'blob';
-                        for (let i = 0, blobLen = blobStrArr.length; i < blobLen; i++) {
-                            xhr.onload = function() {
-                                var recoveredBlob = xhr.response;
-                                var reader = new FileReader;
-                                reader.onload = function() {
-                                    tempBaseArr.push(reader.result);
-                                    var map = that.arrReplacer(comments, blobStrArr, tempBaseArr);
-                                    callback?.(map);
-                                    return;
-                                };
-                                reader.readAsDataURL(recoveredBlob)
-                            }
-                            // xhr.onerror = function() {
-                            //     callback?.(comments);
-                            // }
-                            xhr.open('GET', blobStrArr[i].replace('"', ''));
-                            xhr.send();
-                        }
+                    comments = comments.replace(/<script.*?>.*?<\/script>/gi,'');
+                
+                    // BLOB filter：逐个 blob URL 转 dataURL，按原顺序替换，全部完成后只回调一次
+                    const blobRegex = /<img\b[^>]*\bsrc=(["'])(blob:[^"']+)\1[^>]*>/gi;
+                    const blobItems = [];
+                    comments.replace(blobRegex, function(match, quote, url) {
+                        blobItems.push({ match: match, url: url });
+                        return match;
+                    });
+                
+                    if (!blobItems.length) {
+                        callback?.(comments);
                         return;
                     }
-                    callback?.(comments);
+                
+                    Promise.all(blobItems.map(function(item) {
+                        return new Promise(function(resolve) {
+                            const xhr = new XMLHttpRequest();
+                            xhr.responseType = 'blob';
+                            xhr.onload = function() {
+                                const recoveredBlob = xhr.response;
+                                if (!recoveredBlob) {
+                                    resolve('');
+                                    return;
+                                }
+                                const reader = new FileReader();
+                                reader.onload = function() {
+                                    resolve(item.match.replace(item.url, function() {
+                                        return reader.result;
+                                    }));
+                                };
+                                reader.onerror = function() {
+                                    resolve('');
+                                };
+                                reader.readAsDataURL(recoveredBlob);
+                            };
+                            xhr.onerror = function() {
+                                resolve('');
+                            };
+                            xhr.open('GET', item.url);
+                            xhr.send();
+                        });
+                    })).then(function(results) {
+                        let i = 0;
+                        const output = comments.replace(blobRegex, function() {
+                            return results[i++];
+                        });
+                        callback?.(output);
+                    });
                 },
                 
                 toggleSwitch: function(target = null, btn = null, _text = '', text_ = '', callback) {
@@ -1003,40 +1297,37 @@
                               email = child.comment_author_email,
                               parent = child.comment_parent,
                               content = child.comment_content,//strip_tags(child.comment_content),
-                              user_agent =  `<span class="vsys useragent">${child._comment_agent.browser} / ${child._comment_agent.system} ${child._comment_agent.system_version}</span>`,
+                              user_agent =  '',
                               user_info = child._comment_userinfo,
                               user_outdated = user_info.url_outdated ? 1 : '',
                               is_ai_spam = child._comment_spam,
                               is_ai_reply = child.user_id == 9527,
                               is_thoughtful_reply = child._comment_thoughtful != 0,
                               is_private_reply = child._comment_private != 0,
-                              ai_class = thoughtful_class = private_class = ai_reply = thoughtful_reply = private_reply = '',
-                              spam_class = is_ai_spam ? ' spam' : '',
+                              vcard_tags = vcard_clss = '',
                               ai_spam = is_ai_spam ? `<span class="vedited vspam" title="@2BER：${is_ai_spam}">Spam</span>` : '',
                               admin_tag = email == admin_md5mail ? '<span class="vsys vadmin">admin</span>' : (is_ai_reply ? '' : `<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="${user_info.lv_score}">${user_info.lv_output}</span>`),
                               is_auditing = child.comment_approved == '0',
                               is_approved = is_auditing ? '<span class="auditing vsys">待审核</span>' : '',
                               tips = is_ai_reply ? '追问AI无需@' : '回复ta的评论',
                               replytocom = is_auditing ? '' : `<a rel="nofollow" class="vat noslide comment-reply-link" title="${tips}" href="<?php $wp_ajax_paginate_only = $wp_ajax_comment_paginate&&!$wp_ajax_comment;echo $wp_ajax_paginate_only ? '${child._comment_replytocom}' : 'javascript:;'; ?>" data-commentid="${id}" data-postid="<?php echo $post_ID; ?>" data-belowelement="comment-${id}" data-respondelement="respond" data-replyto="${nick}" aria-label="正在回复给：@${nick}">回复</a>`;
-                          if (is_auditing) {
-                              content = '<small style="opacity:.5;display:block;">[ '+content+' ]</small>'; //${cururl}?replytocom=${id}#respond
-                              user_agent = '';
-                          }
+                          if (is_auditing) content = '<small style="opacity:.5;display:block;">[ '+content+' ]</small>'; //${cururl}?replytocom=${id}#respond
                           if (is_ai_reply) {
-                              ai_class = ' ai';
-                              ai_reply = `<span class="vsys vai">AI Comment #${id}</span>`;
-                              user_agent = '';
+                              vcard_clss += ' ai';
+                              vcard_tags += `<span class="vsys vai">AI Comment #${id}</span>`;
                           } else {
+                              user_agent = `<span class="vsys useragent">${child._comment_agent.browser} / ${child._comment_agent.system} ${child._comment_agent.system_version}</span>`;
                               if (is_thoughtful_reply) {
-                                  thoughtful_class = ' thoughtful';
-                                  thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                                  vcard_clss += ' thoughtful';
+                                  vcard_tags += `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
                               }
                               if (is_private_reply) {
-                                  private_class = ' private';
-                                  private_reply = `<span class="vsys vprivate">Private</span>`;
+                                  vcard_clss += ' private';
+                                  vcard_tags += `<span class="vsys vprivate">Private</span>`;
                               }
+                              if (is_ai_spam) vcard_clss += ' spam';
                           }
-                          output += `<div class="vcard magnetic glow${ai_class+thoughtful_class+private_class+spam_class}" data-ai-pending="${child.two_ber_ai_pending}" data-magnet-scale="1" data-magnet-step="0" id="comment-${id}"><a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"><img class="vimg" src="${avatar_cdn+'avatar/'+email}" width="50" height="50" alt="user_avatar"> </a><div class="vh" rootid="comment-${parent}"><div class="vhead"><a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"><em>${nick}</em></a>${ai_reply + admin_tag + is_approved + user_agent + thoughtful_reply + private_reply}</div><div class="vmeta"><span class="vtime">${child.comment_date.slice(0, 10)}</span>${ai_spam + replytocom}</div><div class="vcontent"><p><a href="#comment-${parent}">@${child._comment_reply}</a> , ${content}</p></div></div></div>` + loop(child._comment_childs);
+                          output += `<div class="vcard magnetic glow${vcard_clss}" data-ai-pending="${child.two_ber_ai_pending}" data-magnet-scale="1" data-magnet-step="0" id="comment-${id}"><a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"><img class="vimg" src="${avatar_cdn+'avatar/'+email}" width="50" height="50" alt="user_avatar"> </a><div class="vh" rootid="comment-${parent}"><div class="vhead"><a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"><em>${nick}</em></a>${admin_tag + is_approved + user_agent + vcard_tags}</div><div class="vmeta"><span class="vtime">${child.comment_date.slice(0, 10)}</span>${ai_spam + replytocom}</div><div class="vcontent"><p><a href="#comment-${parent}">@${child._comment_reply}</a> , ${content}</p></div></div></div>` + loop(child._comment_childs);
                        }
                     }
                     return output;
@@ -1360,7 +1651,7 @@
                                                 link = each_comment.comment_author_url,
                                                 md5mail = each_comment.comment_author_email,
                                                 childs = each_comment._comment_childs,
-                                                user_agent = `<span class="vsys useragent">${each_comment._comment_agent.browser} / ${each_comment._comment_agent.system} ${each_comment._comment_agent.system_version}</span>`,
+                                                user_agent = '',
                                                 user_info = each_comment._comment_userinfo,
                                                 user_outdated = user_info.url_outdated ? 1 : '',
                                                 content = each_comment.comment_content,//strip_tags(each_comment.comment_content),
@@ -1375,7 +1666,7 @@
                                                 is_thoughtful_reply = each_comment._comment_thoughtful != 0,
                                                 is_private_reply = each_comment._comment_private != 0,
                                                 ai_spam = is_ai_spam ? `<span class="vedited vspam" title="@2BER：${is_ai_spam}">Spam</span>` : '',
-                                                ai_reply = thoughtful_reply = '',
+                                                vcard_tags = '',
                                                 admin_tag = md5mail == admin_md5mail ? '<span class="vsys vadmin">admin</span>' : (is_ai_reply ? '' : `<span class="vsys vlevel" title="综合评级（互动数量/年限）" data-score="${user_info.lv_score}">${user_info.lv_output}</span>`),
                                                 is_auditing = each_comment.comment_approved == '0',
                                                 is_approved = is_auditing ? '<span class="vsys auditing">待审核</span>' : '',
@@ -1385,30 +1676,27 @@
                                             // DO NOT use comment_list.innerHTML, innerHTML will refresh dom list (caused: binded event lose efficacy)
                                             appendList.id = "comments-"+id;
                                             // appendList.classList.add('magnetics');
-                                            if (is_auditing) {
-                                                content = '<small style="opacity:.5;display:block;">[ '+content+' ]</small>'; //${cururl}?replytocom=${id}#respond
-                                                user_agent = '';
-                                            }
+                                            if (is_auditing) content = '<small style="opacity:.5;display:block;">[ '+content+' ]</small>'; //${cururl}?replytocom=${id}#respond
                                             if (is_ai_reply) {
+                                                vcard_tags += `<span class="vsys vai">AI Comment #${id}</span>`;
                                                 appendList.classList.add('ai');
-                                                ai_reply = `<span class="vsys vai">AI Comment #${id}</span>`;
-                                                user_agent = '';
                                             } else {
+                                                  user_agent = `<span class="vsys useragent">${each_comment._comment_agent.browser} / ${each_comment._comment_agent.system} ${each_comment._comment_agent.system_version}</span>`;
                                                   if (is_thoughtful_reply) {
-                                                    appendList.classList.add('thoughtful');
-                                                    thoughtful_reply = `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
+                                                      appendList.classList.add('thoughtful');
+                                                      vcard_tags += `<span class="vsys vthoughtful" title="AI Powered @2BER">✨亮评 #${id}</span>`;
                                                   }
                                                   if (is_private_reply) {
-                                                    appendList.classList.add('private');
-                                                    thoughtful_reply = `<span class="vsys vprivate">Private</span>`;
+                                                      appendList.classList.add('private');
+                                                      vcard_tags += `<span class="vsys vprivate">Private</span>`;
                                                   }
+                                                  if (is_ai_spam) appendList.classList.add('spam');
                                             }
-                                            if (is_ai_spam) appendList.classList.add('spam');
                                             appendList.dataset.aiPending = each_comment.two_ber_ai_pending;
                                             appendList.dataset.magnetScale = '1';
                                             appendList.dataset.magnetStep = "0";
                                             appendList.classList.add("vcard", 'magnetic', 'glow'); //wp_comments
-                                            appendList.innerHTML += `<a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"> <img class="vimg" src="${avatar_cdn+'avatar/'+md5mail}" width="50" height="50" alt="user_avatar"> </a> <div class="vh" rootid="${each_comment.comment_parent}"> <div class="vhead"> <a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"> <em>${nick}</em> </a> ${ai_reply + admin_tag + is_approved + user_agent + thoughtful_reply}</div> <div class="vmeta"> <span class="vtime">${each_comment.comment_date.slice(0, 10)}</span>${ai_spam + replytocom} </div> <div class="vcontent"> <p>${content}</p> </div> </div>`; //${if_child}
+                                            appendList.innerHTML += `<a class="noslide avatar" rel="nofollow crossorigin" href="${link}" target="_blank" title="${user_info.tip_outdated}" data-outdated="${user_outdated}"> <img class="vimg" src="${avatar_cdn+'avatar/'+md5mail}" width="50" height="50" alt="user_avatar"> </a> <div class="vh" rootid="${each_comment.comment_parent}"> <div class="vhead"> <a class="vnick" rel="nofollow crossorigin" href="${link}" target="_blank" data-outdated="${user_outdated}"> <em>${nick}</em> </a> ${admin_tag + is_approved + user_agent + vcard_tags}</div> <div class="vmeta"> <span class="vtime">${each_comment.comment_date.slice(0, 10)}</span>${ai_spam + replytocom} </div> <div class="vcontent"> <p>${content}</p> </div> </div>`; //${if_child}
                                             that.vlist.appendChild(appendList);
                                             that.vlist.innerHTML += if_child;
                                         }

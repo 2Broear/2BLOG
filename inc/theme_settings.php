@@ -877,6 +877,7 @@
             register_setting( 'baw-settings-group', 'site_smtp_host' );
             register_setting( 'baw-settings-group', 'site_smtp_pswd' );
         // }
+        register_setting( 'baw-settings-group', 'site_comment_doodle_switcher' );
         register_setting( 'baw-settings-group', 'site_wpmail_switcher' );
         register_setting( 'baw-settings-group', 'site_imgcrop_switcher' );
         register_setting( 'baw-settings-group', 'site_xmlrpc_switcher' );
@@ -2669,6 +2670,16 @@
                                     ?>
                                 </td>
                             </tr>
+                    <tr valign="top" class="">
+                        <th scope="row">评论涂鸦落盘</th>
+                        <td>
+                            <?php
+                                $opt = 'site_comment_doodle_switcher';
+                                $status = check_status($opt);
+                                echo '<label for="'.$opt.'"><p class="description" id="site_comment_doodle_switcher_label">开启后CANVAS涂鸦画板将图片存放至<code>/comment-doodles</code>文件夹（关闭默认存放data64图片至SQL，开启php扩展Imagick可支持动态webp</p><input type="checkbox" name="'.$opt.'" id="'.$opt.'" '.$status.'/><b>涂鸦落盘</b></label>';
+                            ?>
+                        </td>
+                    </tr>
                     <tr valign="top">
                         <th scope="row">评论微信提醒</th>
                         <td>
@@ -3448,7 +3459,7 @@
                                     <?php
                                         $opt = 'site_chatgpt_ai_auditor';
                                         $status = check_status($opt);
-                                        echo '<label for="'.$opt.'"><p class="description" id="">开启评论区AI内容审查，支持反垃圾、走心评论等（使用AI摘要相同TOKEN模型</p><input type="checkbox" name="'.$opt.'" id="'.$opt.'"'.$status.' /> <b class="'.$status.'">AI Auditor</b></label>';
+                                        echo '<label for="'.$opt.'"><p class="description" id="">开启评论区AI内容审查，支持反垃圾（批量防洪）、识别走心评论等（使用AI摘要相同TOKEN模型</p><input type="checkbox" name="'.$opt.'" id="'.$opt.'"'.$status.' /> <b class="'.$status.'">AI Auditor</b></label>';
                                     ?>
                                 </td>
                             </tr>
